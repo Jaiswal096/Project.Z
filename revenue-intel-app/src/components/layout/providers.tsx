@@ -43,7 +43,8 @@ export default function Providers({
 }) {
   const hasClerkProvider =
     Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) ||
-    process.env.NODE_ENV === 'development';
+    (process.env.NODE_ENV === 'development' &&
+      process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH !== 'true');
 
   return (
     <ActiveThemeProvider initialTheme={activeThemeValue}>

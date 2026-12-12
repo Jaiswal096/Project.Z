@@ -1,0 +1,273 @@
+'use client';
+
+import { FormEvent, useState } from 'react';
+import Link from 'next/link';
+import type { AuditResponse } from '../types';
+import { VERTICAL_LABELS } from '../types';
+import { SignalAccountCard } from './signal-account-card';
+
+const PRESET_DOMAINS = [
+  { label: 'datadoghq.com', tag: 'Tech Infra' },
+  { label: 'veeva.com', tag: 'Healthcare' },
+  { label: 'procore.com', tag: 'Construction' }
+];
+
+export function LiveAuditBox() {
+  const [urlInput, setUrlInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [audit, setAudit] = useState<AuditResponse | null>(null);
+  const [copiedAngle, setCopiedAngle] = useState(false);
+
+  async function runAudit(targetUrl: string) {
+    const trimmed = targetUrl.trim();
+    if (!trimmed) {
+      setError('Enter a company domain such as datadoghq.com or veeva.com.');
+      return;
+    }
+
+    setUrlInput(trimmed);
+    setLoading(true);
+    setError(null);
+    setCopiedAngle(false);
+
+    try {
+      const resp = await fetch('/api/audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: trimmed, limit: 3 })
+      });
+
+      const data = await resp.json();
+      if (!resp.ok) {
+        setError(data?.error ?? 'Unable to audit that URL right now.');
+        return;
+      }
+
+      setAudit(data as AuditResponse);
+    } catch {
+      setError('Network error while running live buying-window audit.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    void runAudit(urlInput);
+  }
+
+  async function handleCopyAngle() {
+    if (!audit?.icp.outreachAngle) return;
+    try {
+      await navigator.clipboard.writeText(audit.icp.outreachAngle);
+      setCopiedAngle(true);
+      setTimeout(() => setCopiedAngle(false), 2000);
+    } catch {
+      // Ignore clipboard failures in restricted contexts
+    }
+  }
+
+  return (
+    <div className='mx-auto mt-9 w-full max-w-4xl'>
+      {/* Main Input Container */}
+      <div className='border-border bg-card rounded-2xl border p-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]'>
+        <form onSubmit={handleSubmit} className='flex flex-col gap-2 sm:flex-row sm:items-center'>
+          <div className='flex flex-1 items-center gap-2.5 px-3 py-1.5'>
+            <span className='text-muted-foreground/75 font-mono text-xs select-none'>https://</span>
+            <input
+              type='text'
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              placeholder='yourcompany.com'
+              aria-label='Company website URL'
+              disabled={loading}
+              className='text-foreground placeholder:text-muted-foreground/75 w-full bg-transparent text-sm focus:outline-none disabled:opacity-60'
+            />
+          </div>
+
+          <button
+            type='submit'
+            disabled={loading}
+            className='bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60'
+          >
+            {loading ? (
+              <>
+                <span className='border-primary-foreground/40 border-t-primary-foreground h-3.5 w-3.5 animate-spin rounded-full border-2' />
+                Scanning live records...
+              </>
+            ) : (
+              <>Find 3 live buying windows →</>
+            )}
+          </button>
+        </form>
+      </div>
+
+      {/* Quick Presets + Zero-Gate Guarantee */}
+      <div className='text-muted-foreground mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-xs'>
+        <div className='flex flex-wrap items-center gap-1.5'>
+          <span className='text-muted-foreground/75 font-mono text-[11px]'>Try live:</span>
+          {PRESET_DOMAINS.map((preset) => (
+            <button
+              key={preset.label}
+              type='button'
+              disabled={loading}
+              onClick={() => void runAudit(preset.label)}
+              className='border-border bg-card text-secondary-foreground hover:border-foreground/40 hover:text-foreground cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors disabled:opacity-50'
+            >
+              {preset.label}{' '}
+              <span className='text-muted-foreground/75'>({preset.tag})</span>
+            </button>
+          ))}
+        </div>
+
+        <span className='text-muted-foreground/75 font-mono text-[11px]'>
+          No demo wall · Real public records · Cited sources
+        </span>
+      </div>
+
+      {/* Validation / Runtime Error */}
+      {error && (
+        <div className='border-destructive/30 bg-destructive/10 text-destructive mt-4 rounded-xl border px-4 py-3 text-sm'>
+          {error}
+        </div>
+      )}
+
+      {/* Loading Skeleton Strip */}
+      {loading && (
+        <div className='border-border bg-card mt-6 rounded-2xl border p-5'>
+          <div className='text-muted-foreground flex flex-wrap items-center gap-3 font-mono text-xs'>
+            <span className='bg-signal-active inline-flex h-2 w-2 animate-pulse rounded-full' />
+            <span>1. Reading seller positioning</span>
+            <span className='text-muted-foreground/50'>→</span>
+            <span>2. Extracting ICP &amp; buyer triggers</span>
+            <span className='text-muted-foreground/50'>→</span>
+            <span>3. Ranking live public-record windows</span>
+          </div>
+          <div className='mt-4 grid gap-4 md:grid-cols-3'>
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className='border-border bg-muted h-56 animate-pulse rounded-xl border'
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Live Audit Results */}
+      {!loading && audit && (
+        <div className='mt-6 space-y-4 text-left'>
+          {/* Inferred Seller ICP Banner */}
+          <div className='border-border bg-card rounded-2xl border p-5'>
+            <div className='flex flex-wrap items-start justify-between gap-4'>
+              <div className='max-w-2xl'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <span className='border-signal-active/30 bg-signal-active-soft text-signal-active inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium'>
+                    <span className='bg-signal-active h-1.5 w-1.5 rounded-full' />
+                    Audit complete in {(audit.meta.latencyMs / 1000).toFixed(2)}s
+                  </span>
+                  <span className='text-muted-foreground/75 font-mono text-[11px]'>
+                    engine: {audit.meta.extractionMode}
+                  </span>
+                </div>
+
+                <h2 className='text-foreground mt-2.5 text-lg font-semibold tracking-tight'>
+                  {audit.icp.sellerName}{' '}
+                  <span className='text-muted-foreground font-normal'>
+                    — matched against live public records
+                  </span>
+                </h2>
+                <p className='text-muted-foreground mt-1 text-sm leading-relaxed'>
+                  {audit.icp.whatTheySell}
+                </p>
+              </div>
+
+              <div className='flex flex-wrap gap-1.5'>
+                {audit.icp.verticals.map((v) => (
+                  <span
+                    key={v}
+                    className='border-border bg-background text-foreground rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium'
+                  >
+                    {VERTICAL_LABELS[v]}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className='border-border/70 mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2'>
+              <div>
+                <p className='text-muted-foreground/75 font-mono text-[10px] font-medium tracking-wider uppercase'>
+                  Recommended Decision Makers
+                </p>
+                <div className='mt-1.5 flex flex-wrap gap-1.5'>
+                  {audit.icp.targetBuyers.map((buyer) => (
+                    <span
+                      key={buyer}
+                      className='border-border bg-muted text-secondary-foreground rounded border px-2 py-0.5 text-xs'
+                    >
+                      {buyer}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className='flex flex-col justify-between'>
+                <p className='text-muted-foreground/75 font-mono text-[10px] font-medium tracking-wider uppercase'>
+                  Outreach Angle
+                </p>
+                <div className='mt-1 flex items-start justify-between gap-2'>
+                  <p className='text-secondary-foreground text-xs leading-relaxed'>
+                    {audit.icp.outreachAngle}
+                  </p>
+                  <button
+                    type='button'
+                    onClick={() => void handleCopyAngle()}
+                    className='border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground shrink-0 cursor-pointer rounded border px-2 py-1 font-mono text-[10px]'
+                  >
+                    {copiedAngle ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Top 3 Live Matched Accounts */}
+          {audit.matches.length > 0 ? (
+            <div className='grid gap-4 md:grid-cols-3'>
+              {audit.matches.map((item, idx) => (
+                <SignalAccountCard key={item.company.id} item={item} rank={idx + 1} />
+              ))}
+            </div>
+          ) : (
+            <div className='border-border bg-card text-muted-foreground rounded-xl border p-6 text-center text-sm'>
+              No active buying windows found yet in <code>data/local.db</code>. Run{' '}
+              <code>pipeline/ingest.py</code> and <code>pipeline/engine.py</code> to seed records.
+            </div>
+          )}
+
+          {/* Action Bar into Full Workspace */}
+          <div className='border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs'>
+            <span className='text-muted-foreground'>
+              Every signal above is linked to its primary government, clinical, DNS, or GitHub source with full reasoning traces.
+            </span>
+            <div className='flex items-center gap-3'>
+              <Link
+                href='/dashboard/backtest'
+                className='text-secondary-foreground hover:text-foreground font-mono font-medium'
+              >
+                Run CRM Backtest →
+              </Link>
+              <Link
+                href='/dashboard/prospects'
+                className='bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg px-3 py-1.5 font-mono font-medium'
+              >
+                Open All Prospects
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
