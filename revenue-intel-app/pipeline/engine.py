@@ -1,0 +1,497 @@
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import re
+import sys
+from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Literal
+
+from sqlalchemy import delete, func, select
+
+PIPELINE_DIR = Path(__file__).resolve().parent
+REPO_ROOT = PIPELINE_DIR.parent
+if str(PIPELINE_DIR) not in sys.path:
+    sys.path.insert(0, str(PIPELINE_DIR))
+
+
+def _load_dotenv_local() -> None:
+    env_file = REPO_ROOT / ".env.local"
+    if not env_file.exists():
+        return
+    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ and value != "REPLACE_WITH_YOUR_KEY":
+            os.environ[key] = value
+
+
+_load_dotenv_local()
+
+from db import get_session, init_db, persist_buying_window
+from models import (
+    BuyingWindowORM,
+    BuyingWindowSynthesis,
+    CompanyORM,
+    ReasoningTraceORM,
+    SignalEventORM,
+)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
+    datefmt="%H:%M:%S",
+)
+logger = logging.getLogger("engine")
+
+DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_ENGINE_MODEL", "gemini-2.5-flash")
+
+# Signal severity weights, default buying-window duration (days), and target buyer personas
+SIGNAL_METADATA: dict[str, dict] = {
+    "fda_de_novo_grant": {
+        "weight": 0.90,
+        "duration_days": 180,
+        "roles": ["VP of Quality & Regulatory", "VP of Operations", "Chief Commercial Officer"],
+        "angle": "novel FDA De Novo authorization triggers immediate QMS, ERP, packaging, and commercialization spend",
+    },
+    "fda_510k_clearance": {
+        "weight": 0.86,
+        "duration_days": 180,
+        "roles": ["VP of Quality & Regulatory", "VP of Manufacturing", "Supply Chain Director"],
+        "angle": "FDA 510(k) clearance opens a post-clearance manufacturing, QA compliance, and launch procurement window",
+    },
+    "clinical_trial_phase3": {
+        "weight": 0.88,
+        "duration_days": 210,
+        "roles": ["VP of Clinical Operations", "Head of Biometrics & Data", "Chief Medical Officer"],
+        "angle": "Phase 3 clinical execution unlocks major CRO, eClinical data platform, lab, and recruitment budgets",
+    },
+    "clinical_trial_phase2": {
+        "weight": 0.78,
+        "duration_days": 180,
+        "roles": [
+            "VP of Clinical Operations",
+            "Director of Clinical Data Management",
+            "Head of R&D",
+        ],
+        "angle": "Phase 2 clinical progression creates active demand for trial analytics, lab services, and compliance tooling",
+    },
+    "federal_contract_award": {
+        "weight": 0.89,
+        "duration_days": 150,
+        "roles": ["VP of Operations", "Director of Program Management", "Chief Financial Officer"],
+        "angle": "funded prime federal award requires rapid subcontractor onboarding, compliance, equipment, and delivery software",
+    },
+    "trust_center_live": {
+        "weight": 0.84,
+        "duration_days": 120,
+        "roles": ["CISO", "VP of Engineering", "Head of Security & Compliance"],
+        "angle": "live enterprise Trust Center confirms active SOC 2 / enterprise sales motion and ongoing security-stack spend",
+    },
+    "dns_security_identity_stack": {
+        "weight": 0.79,
+        "duration_days": 120,
+        "roles": ["CISO", "VP of IT & Security", "VP of Engineering"],
+        "angle": "verified DNS security and SSO footprints show active enterprise identity and security modernization",
+    },
+    "github_security_compliance": {
+        "weight": 0.80,
+        "duration_days": 120,
+        "roles": ["VP of Engineering", "Head of Security", "Platform Engineering Lead"],
+        "angle": "active engineering commits in security/observability repositories indicate live vendor evaluation",
+    },
+    "github_iac_adoption": {
+        "weight": 0.77,
+        "duration_days": 120,
+        "roles": ["VP of Engineering", "Head of Infrastructure", "Staff DevOps Architect"],
+        "angle": "active Terraform/Kubernetes repository activity signals infrastructure scaling and cloud-ops spend",
+    },
+    "github_ai_agent_infra": {
+        "weight": 0.82,
+        "duration_days": 90,
+        "roles": ["CTO", "VP of AI / ML Engineering", "Head of Platform"],
+        "angle": "active MCP/LLM infrastructure commits signal production AI rollout and compute/observability demand",
+    },
+    "dns_cloud_infra_footprint": {
+        "weight": 0.70,
+        "duration_days": 90,
+        "roles": ["CTO", "VP of Infrastructure", "Director of IT"],
+        "angle": "cloud DNS/DMARC posture reveals active SaaS expansion or email/infrastructure hardening gaps",
+    },
+}
+
+DEFAULT_META = {
+    "weight": 0.72,
+    "duration_days": 120,
+    "roles": ["VP of Operations", "Chief Technology Officer", "Head of Procurement"],
+    "angle": "recent operational public-record activity indicates an active vendor evaluation cycle",
+}
+
+
+def _parse_iso_date(raw: str) -> date:
+    return date.fromisoformat(raw[:10])
+
+
+def _strip_json_fences(raw: str) -> str:
+    cleaned = raw.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+    return cleaned.strip()
+
+
+def _compute_window_status(close_date: date, today: date) -> Literal["open", "closing", "closed"]:
+    days_left = (close_date - today).days
+    if days_left < 0:
+        return "closed"
+    if days_left <= 30:
+        return "closing"
+    return "open"
+
+
+def _synthesize_deterministic(
+    company: CompanyORM,
+    events: list[SignalEventORM],
+    today: date,
+) -> BuyingWindowSynthesis:
+    """
+    Citation-strict, zero-LLM temporal synthesis fallback.
+    Produces calibrated confidence scores and step-by-step audit traces.
+    """
+    ordered = sorted(events, key=lambda e: e.event_date)
+    earliest_dt = _parse_iso_date(ordered[0].event_date)
+    latest_dt = _parse_iso_date(ordered[-1].event_date)
+
+    max_weight = 0.0
+    max_duration = 90
+    primary_meta = DEFAULT_META
+    unique_types: list[str] = []
+    roles: list[str] = []
+
+    for ev in ordered:
+        meta = SIGNAL_METADATA.get(ev.signal_type, DEFAULT_META)
+        if ev.signal_type not in unique_types:
+            unique_types.append(ev.signal_type)
+        if meta["weight"] >= max_weight:
+            max_weight = meta["weight"]
+            primary_meta = meta
+        max_duration = max(max_duration, int(meta["duration_days"]))
+        for role in meta["roles"]:
+            if role not in roles:
+                roles.append(role)
+
+    # Multi-signal corroboration boost + recency decay
+    distinct_bonus = min(0.12, 0.05 * (len(unique_types) - 1))
+    volume_bonus = min(0.05, 0.02 * (len(ordered) - 1))
+    days_since_latest = max(0, (today - latest_dt).days)
+    recency_penalty = min(0.18, max(0.0, (days_since_latest - 45) * 0.0015))
+    confidence = round(
+        min(0.97, max(0.45, max_weight + distinct_bonus + volume_bonus - recency_penalty)), 3
+    )
+
+    close_dt = latest_dt + timedelta(days=max_duration)
+    status = _compute_window_status(close_dt, today)
+
+    latest_ev = ordered[-1]
+    if len(ordered) == 1:
+        why_now = (
+            f"{company.canonical_name} logged '{latest_ev.title}' on {latest_ev.event_date}; "
+            f"{primary_meta['angle']}."
+        )
+    else:
+        why_now = (
+            f"{company.canonical_name} chained {len(ordered)} operational records between "
+            f"{ordered[0].event_date} and {latest_ev.event_date} (latest: '{latest_ev.title}'); "
+            f"{primary_meta['angle']}."
+        )
+    why_now = why_now[:595]
+
+    trace_lines = [
+        f"1. Entity: {company.canonical_name} (vertical={company.vertical}, events_in_180d={len(ordered)}).",
+        "2. Chronological chain: "
+        + " -> ".join(f"[{e.event_date}] {e.signal_type} ({e.id})" for e in ordered[:8])
+        + ".",
+        (
+            f"3. Window bounds: opened {earliest_dt.isoformat()}, latest trigger {latest_dt.isoformat()}, "
+            f"horizon +{max_duration}d -> closes {close_dt.isoformat()} (status={status})."
+        ),
+        (
+            f"4. Confidence math: base_weight={max_weight:.2f} + distinct_bonus={distinct_bonus:.2f} "
+            f"+ volume_bonus={volume_bonus:.2f} - recency_decay={recency_penalty:.3f} = {confidence:.3f}."
+        ),
+    ]
+
+    return BuyingWindowSynthesis(
+        status=status,
+        window_open_date=earliest_dt.isoformat(),
+        window_close_date=close_dt.isoformat(),
+        why_now=why_now,
+        confidence_score=confidence,
+        cited_event_ids=[e.id for e in ordered],
+        decision_maker_roles=roles[:4],
+        step_by_step_logic="\n".join(trace_lines),
+    )
+
+
+def _synthesize_with_gemini(
+    client,
+    model_name: str,
+    company: CompanyORM,
+    events: list[SignalEventORM],
+    today: date,
+) -> tuple[BuyingWindowSynthesis, int]:
+    from google.genai import types
+
+    ordered = sorted(events, key=lambda e: e.event_date)
+    valid_ids = {e.id for e in ordered}
+    events_payload = [
+        {
+            "event_id": e.id,
+            "event_date": e.event_date,
+            "signal_type": e.signal_type,
+            "title": e.title,
+            "summary": e.summary,
+            "source_url": e.source_url,
+        }
+        for e in ordered
+    ]
+
+    prompt = (
+        f"Today's date is {today.isoformat()}.\n"
+        "You are a senior B2B revenue intelligence analyst synthesizing verified operational public records "
+        "into a concise, high-precision Buying Window.\n"
+        "STRICT RULES:\n"
+        "1. NEVER invent dates, dollar amounts, filings, or IDs not present in the input records.\n"
+        "2. `cited_event_ids` MUST contain ONLY exact `event_id` strings from the input list.\n"
+        "3. `window_open_date` should be the earliest relevant trigger date; `window_close_date` should be "
+        "90-210 days after the latest trigger depending on capex/regulatory cycle.\n"
+        "4. `status` must be 'closed' if window_close_date < today, 'closing' if <= 30 days left, else 'open'.\n"
+        "5. `why_now` must be crisp, concrete, and cite the exact operational change (max 400 chars).\n"
+        "6. `step_by_step_logic` must explain how each cited event_id connects chronologically into budget urgency.\n\n"
+        f"Company: {company.canonical_name} | Vertical: {company.vertical} | "
+        f"Domain: {company.domain or 'unknown'} | HQ: {company.hq_city or ''}, {company.hq_state or ''}\n"
+        f"Verified Signal Events JSON:\n{json.dumps(events_payload, indent=2)}\n"
+    )
+
+    response = client.models.generate_content(
+        model=model_name,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0.1,
+            response_mime_type="application/json",
+            response_schema=BuyingWindowSynthesis,
+        ),
+    )
+
+    if getattr(response, "parsed", None) is not None:
+        parsed = response.parsed
+        synthesis = (
+            parsed
+            if isinstance(parsed, BuyingWindowSynthesis)
+            else BuyingWindowSynthesis.model_validate(parsed)
+        )
+    elif response.text:
+        synthesis = BuyingWindowSynthesis.model_validate_json(_strip_json_fences(response.text))
+    else:
+        raise RuntimeError("Empty Gemini response.")
+
+    # Enforce strict citation subset before returning
+    cleaned_ids = [eid for eid in synthesis.cited_event_ids if eid in valid_ids]
+    if not cleaned_ids:
+        raise ValueError("Gemini returned zero valid cited_event_ids.")
+    synthesis.cited_event_ids = cleaned_ids
+
+    usage = getattr(response, "usage_metadata", None)
+    token_count = int(getattr(usage, "total_token_count", 0) or 0)
+    return synthesis, token_count
+
+
+@dataclass
+class EngineStats:
+    companies_evaluated: int = 0
+    windows_created: int = 0
+    skipped_unchanged: int = 0
+    gemini_synthesized: int = 0
+    deterministic_synthesized: int = 0
+    errors: int = 0
+
+
+def run_engine(
+    mode: Literal["auto", "gemini", "deterministic"] = "auto",
+    lookback_days: int = 180,
+    max_companies: int = 150,
+    force: bool = False,
+    model_name: str = DEFAULT_GEMINI_MODEL,
+) -> EngineStats:
+    init_db()
+    today = date.today()
+    cutoff_iso = (today - timedelta(days=lookback_days)).isoformat()
+
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    has_gemini = bool(api_key and api_key != "REPLACE_WITH_YOUR_KEY")
+    if mode == "gemini" and not has_gemini:
+        raise SystemExit(
+            "GEMINI_API_KEY is missing in .env.local. Use --mode auto or --mode deterministic."
+        )
+
+    genai_client = None
+    if mode in ("auto", "gemini") and has_gemini:
+        from google import genai
+
+        genai_client = genai.Client(api_key=api_key)
+        logger.info("Engine running with Gemini structured synthesis (%s).", model_name)
+    else:
+        logger.info("Engine running in deterministic citation-verified mode.")
+
+    stats = EngineStats()
+
+    with get_session() as session:
+        # Prioritize accounts with multiple recent signals first, then highest recency
+        company_rows = session.execute(
+            select(
+                CompanyORM.id,
+                func.count(SignalEventORM.id).label("sig_count"),
+                func.max(SignalEventORM.event_date).label("latest_date"),
+            )
+            .join(SignalEventORM, SignalEventORM.company_id == CompanyORM.id)
+            .where(SignalEventORM.event_date >= cutoff_iso)
+            .group_by(CompanyORM.id)
+            .order_by(
+                func.count(SignalEventORM.id).desc(), func.max(SignalEventORM.event_date).desc()
+            )
+            .limit(max_companies)
+        ).all()
+
+        for company_id, _sig_count, _latest_date in company_rows:
+            stats.companies_evaluated += 1
+            company = session.get(CompanyORM, company_id)
+            if company is None:
+                continue
+
+            events = list(
+                session.scalars(
+                    select(SignalEventORM)
+                    .where(
+                        SignalEventORM.company_id == company_id,
+                        SignalEventORM.event_date >= cutoff_iso,
+                    )
+                    .order_by(SignalEventORM.event_date.asc())
+                ).all()
+            )
+            if not events:
+                continue
+
+            event_id_set = {e.id for e in events}
+            existing_windows = list(
+                session.scalars(
+                    select(BuyingWindowORM).where(BuyingWindowORM.company_id == company_id)
+                ).all()
+            )
+
+            if existing_windows and not force:
+                already_covered = False
+                for w in existing_windows:
+                    try:
+                        cited = set(json.loads(w.cited_event_ids))
+                        if event_id_set.issubset(cited):
+                            already_covered = True
+                            break
+                    except json.JSONDecodeError:
+                        continue
+                if already_covered:
+                    stats.skipped_unchanged += 1
+                    continue
+
+            if existing_windows:
+                session.execute(
+                    delete(BuyingWindowORM).where(BuyingWindowORM.company_id == company_id)
+                )
+                session.flush()
+
+            try:
+                if genai_client is not None:
+                    try:
+                        synthesis, tokens = _synthesize_with_gemini(
+                            genai_client, model_name, company, events, today
+                        )
+                        used_model = model_name
+                        stats.gemini_synthesized += 1
+                    except Exception as exc:
+                        if mode == "gemini":
+                            raise
+                        logger.warning(
+                            "Gemini fallback -> deterministic for %s: %s",
+                            company.canonical_name,
+                            exc,
+                        )
+                        synthesis = _synthesize_deterministic(company, events, today)
+                        used_model = "deterministic-v1"
+                        tokens = 0
+                        stats.deterministic_synthesized += 1
+                else:
+                    synthesis = _synthesize_deterministic(company, events, today)
+                    used_model = "deterministic-v1"
+                    tokens = 0
+                    stats.deterministic_synthesized += 1
+
+                persist_buying_window(
+                    session,
+                    company_id=company.id,
+                    synthesis=synthesis,
+                    model_version=used_model,
+                    token_count=tokens,
+                )
+                stats.windows_created += 1
+            except Exception as exc:  # noqa: BLE001
+                stats.errors += 1
+                logger.error("Failed synthesizing window for %s: %s", company.canonical_name, exc)
+
+    return stats
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Synthesize cited Buying Windows & Reasoning Traces."
+    )
+    parser.add_argument("--mode", choices=("auto", "gemini", "deterministic"), default="auto")
+    parser.add_argument("--lookback-days", type=int, default=180)
+    parser.add_argument("--max-companies", type=int, default=150)
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-synthesize windows even if signals are unchanged.",
+    )
+    args = parser.parse_args()
+
+    stats = run_engine(
+        mode=args.mode,
+        lookback_days=args.lookback_days,
+        max_companies=args.max_companies,
+        force=args.force,
+    )
+
+    with get_session() as session:
+        total_windows = session.scalar(select(func.count(BuyingWindowORM.id))) or 0
+        total_traces = session.scalar(select(func.count(ReasoningTraceORM.id))) or 0
+
+    print("\n=== Phase 4 Buying-Window Engine Summary ===")
+    print(f"Companies evaluated       : {stats.companies_evaluated}")
+    print(f"Windows created           : {stats.windows_created}")
+    print(f"Skipped (unchanged)       : {stats.skipped_unchanged}")
+    print(
+        f"Gemini / Deterministic    : {stats.gemini_synthesized} / {stats.deterministic_synthesized}"
+    )
+    print(f"Errors                    : {stats.errors}")
+    print(f"DB Totals -> Windows: {total_windows} | Reasoning Traces: {total_traces}\n")
+
+
+if __name__ == "__main__":
+    main()

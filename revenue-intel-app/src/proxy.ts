@@ -14,7 +14,11 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const isPublicLandingRoute =
     request.nextUrl.pathname === '/' || request.nextUrl.pathname === '/api/audit';
 
-  if (!hasClerkKeys && process.env.NODE_ENV !== 'development' && isPublicLandingRoute) {
+  if (
+    !hasClerkKeys &&
+    (process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === 'true' ||
+      (process.env.NODE_ENV !== 'development' && isPublicLandingRoute))
+  ) {
     return NextResponse.next();
   }
 

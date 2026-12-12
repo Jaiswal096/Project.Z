@@ -49,3 +49,13 @@ next-env.d.ts
 
 # Sentry Config File
 .env.sentry-build-plugin
+
+# Local Revenue Intelligence Stack
+data/*.db
+data/*.db-wal
+data/*.db-shm
+pipeline/.venv/
+pipeline/__pycache__/
+pipeline/.pytest_cache/
+references/*.png
+

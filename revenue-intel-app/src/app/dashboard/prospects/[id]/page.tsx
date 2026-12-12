@@ -13,14 +13,14 @@ export const metadata = {
 };
 
 type PageProps = {
-  params: Promise<{ prospectId: string }>;
+  params: Promise<{ id: string }>;
 };
 
 export default async function ProspectDossierPage(props: PageProps) {
   await auth.protect();
 
-  const { prospectId } = await props.params;
-  const numericId = Number(prospectId);
+  const { id } = await props.params;
+  const numericId = Number(id);
   if (!Number.isFinite(numericId)) {
     notFound();
   }

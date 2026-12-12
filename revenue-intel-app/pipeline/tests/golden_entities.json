@@ -1,0 +1,352 @@
+[
+  {
+    "id": "GE-01",
+    "category": "tier1_domain_rebrand",
+    "expected_match": true,
+    "a": { "name": "Kestrel MedTech", "vertical": "healthcare", "domain": "kestrelmed.com", "hq_city": "Boston", "hq_state": "MA" },
+    "b": { "name": "Kestrel Medical Technologies Inc.", "vertical": "healthcare", "domain": "https://www.kestrelmed.com/", "hq_city": "Boston", "hq_state": "MA" }
+  },
+  {
+    "id": "GE-02",
+    "category": "tier1_uei_truncation",
+    "expected_match": true,
+    "a": { "name": "NORTHROP GRUMMAN SYS CORP", "vertical": "public_infra", "uei_or_ein": "NGSC12345678", "hq_state": "VA" },
+    "b": { "name": "Northrop Grumman Systems Corporation", "vertical": "public_infra", "uei_or_ein": "ngsc-1234-5678", "hq_state": "VA" }
+  },
+  {
+    "id": "GE-03",
+    "category": "tier1_legal_suffix",
+    "expected_match": true,
+    "a": { "name": "Boston Scientific Corporation", "vertical": "healthcare", "hq_city": "Marlborough", "hq_state": "MA" },
+    "b": { "name": "Boston Scientific Inc.", "vertical": "healthcare", "hq_city": "Marlborough", "hq_state": "MA" }
+  },
+  {
+    "id": "GE-04",
+    "category": "tier1_relocated_plant",
+    "expected_match": true,
+    "a": { "name": "Cardlewick Truck Body Co.", "vertical": "public_infra", "hq_city": "Vineland", "hq_state": "NJ", "address": "100 Old Mill Rd" },
+    "b": { "name": "Cardlewick Truck Body LLC", "vertical": "public_infra", "hq_city": "Vineland", "hq_state": "NJ", "address": "240 Industrial Pkwy" }
+  },
+  {
+    "id": "GE-05",
+    "category": "tier1_domain_www",
+    "expected_match": true,
+    "a": { "name": "Datadog", "vertical": "tech_infra", "domain": "www.datadoghq.com", "hq_state": "NY" },
+    "b": { "name": "Datadog, Inc.", "vertical": "tech_infra", "domain": "datadoghq.com", "hq_state": "NY" }
+  },
+  {
+    "id": "GE-06",
+    "category": "tier1_ampersand",
+    "expected_match": true,
+    "a": { "name": "Becton, Dickinson & Co.", "vertical": "healthcare", "hq_city": "Franklin Lakes", "hq_state": "NJ" },
+    "b": { "name": "Becton Dickinson and Company", "vertical": "healthcare", "hq_city": "Franklin Lakes", "hq_state": "NJ" }
+  },
+  {
+    "id": "GE-07",
+    "category": "tier1_federal_abbrev",
+    "expected_match": true,
+    "a": { "name": "Jacobs Eng. Group Inc.", "vertical": "public_infra", "hq_city": "Dallas", "hq_state": "TX" },
+    "b": { "name": "Jacobs Engineering Group LLC", "vertical": "public_infra", "hq_city": "Dallas", "hq_state": "TX" }
+  },
+  {
+    "id": "GE-08",
+    "category": "tier1_hyphen_abbrev",
+    "expected_match": true,
+    "a": { "name": "Bio-Rad Laboratories, Inc.", "vertical": "healthcare", "hq_city": "Hercules", "hq_state": "CA" },
+    "b": { "name": "Bio Rad Labs Inc", "vertical": "healthcare", "hq_city": "Hercules", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-09",
+    "category": "tier1_casing",
+    "expected_match": true,
+    "a": { "name": "CLOUDFLARE INC", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" },
+    "b": { "name": "Cloudflare, Inc.", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-10",
+    "category": "tier1_construction_abbrev",
+    "expected_match": true,
+    "a": { "name": "Turner Const. Co.", "vertical": "public_infra", "hq_city": "New York", "hq_state": "NY" },
+    "b": { "name": "Turner Construction Company", "vertical": "public_infra", "hq_city": "New York", "hq_state": "NY" }
+  },
+  {
+    "id": "GE-11",
+    "category": "tier2_corporate_modifier",
+    "expected_match": true,
+    "a": { "name": "Stryker Medical USA LLC", "vertical": "healthcare", "hq_city": "Kalamazoo", "hq_state": "MI" },
+    "b": { "name": "Stryker Medical Inc.", "vertical": "healthcare", "hq_city": "Kalamazoo", "hq_state": "MI" }
+  },
+  {
+    "id": "GE-12",
+    "category": "tier1_domain_github_org",
+    "expected_match": true,
+    "a": { "name": "HashiCorp", "vertical": "tech_infra", "domain": "hashicorp.com", "hq_state": "CA" },
+    "b": { "name": "HashiCorp, Inc. (An IBM Company)", "vertical": "tech_infra", "domain": "https://hashicorp.com", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-13",
+    "category": "tier1_uei_dba",
+    "expected_match": true,
+    "a": { "name": "Kiewit Infrastructure West Co.", "vertical": "public_infra", "uei_or_ein": "KWIT99887766", "hq_state": "NE" },
+    "b": { "name": "Kiewit Infrastructure West DBA Kiewit Civil", "vertical": "public_infra", "uei_or_ein": "KWIT99887766", "hq_state": "NE" }
+  },
+  {
+    "id": "GE-14",
+    "category": "tier1_labs_expansion",
+    "expected_match": true,
+    "a": { "name": "Exact Sciences Labs LLC", "vertical": "healthcare", "hq_city": "Madison", "hq_state": "WI" },
+    "b": { "name": "Exact Sciences Laboratories, Inc.", "vertical": "healthcare", "hq_city": "Madison", "hq_state": "WI" }
+  },
+  {
+    "id": "GE-15",
+    "category": "tier2_ocr_typo",
+    "expected_match": true,
+    "a": { "name": "Intuitive Surgcal Inc.", "vertical": "healthcare", "hq_city": "Sunnyvale", "hq_state": "CA" },
+    "b": { "name": "Intuitive Surgical, Inc.", "vertical": "healthcare", "hq_city": "Sunnyvale", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-16",
+    "category": "tier2_compound_spacing",
+    "expected_match": true,
+    "a": { "name": "LockheedMartin Corp", "vertical": "public_infra", "hq_city": "Bethesda", "hq_state": "MD" },
+    "b": { "name": "Lockheed Martin Corporation", "vertical": "public_infra", "hq_city": "Bethesda", "hq_state": "MD" }
+  },
+  {
+    "id": "GE-17",
+    "category": "tier2_compound_spacing_tech",
+    "expected_match": true,
+    "a": { "name": "PostHog Inc.", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" },
+    "b": { "name": "Post Hog LLC", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-18",
+    "category": "tier2_transposed_tokens",
+    "expected_match": true,
+    "a": { "name": "Diagnostics Quest Inc.", "vertical": "healthcare", "hq_city": "Secaucus", "hq_state": "NJ" },
+    "b": { "name": "Quest Diagnostics Incorporated", "vertical": "healthcare", "hq_city": "Secaucus", "hq_state": "NJ" }
+  },
+  {
+    "id": "GE-19",
+    "category": "tier2_brand_typo",
+    "expected_match": true,
+    "a": { "name": "Bechtell Infrastructure LLC", "vertical": "public_infra", "hq_city": "Reston", "hq_state": "VA" },
+    "b": { "name": "Bechtel Infrastructure Inc.", "vertical": "public_infra", "hq_city": "Reston", "hq_state": "VA" }
+  },
+  {
+    "id": "GE-20",
+    "category": "tier2_missing_space",
+    "expected_match": true,
+    "a": { "name": "AbbottLaboratories", "vertical": "healthcare", "hq_city": "Abbott Park", "hq_state": "IL" },
+    "b": { "name": "Abbott Laboratories Inc.", "vertical": "healthcare", "hq_city": "Abbott Park", "hq_state": "IL" }
+  },
+  {
+    "id": "GE-21",
+    "category": "tier2_tech_typo",
+    "expected_match": true,
+    "a": { "name": "Snowflke Computing Inc.", "vertical": "tech_infra", "hq_city": "Bozeman", "hq_state": "MT" },
+    "b": { "name": "Snowflake Computing, Inc.", "vertical": "tech_infra", "hq_city": "Bozeman", "hq_state": "MT" }
+  },
+  {
+    "id": "GE-22",
+    "category": "tier2_country_modifier",
+    "expected_match": true,
+    "a": { "name": "Skanska USA Civil Inc.", "vertical": "public_infra", "hq_city": "Parsippany", "hq_state": "NJ" },
+    "b": { "name": "Skanska Civil Inc.", "vertical": "public_infra", "hq_city": "Parsippany", "hq_state": "NJ" }
+  },
+  {
+    "id": "GE-23",
+    "category": "tier2_pluralization",
+    "expected_match": true,
+    "a": { "name": "Dexcom Medical Device Inc.", "vertical": "healthcare", "hq_city": "San Diego", "hq_state": "CA" },
+    "b": { "name": "Dexcom Medical Devices, Inc.", "vertical": "healthcare", "hq_city": "San Diego", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-24",
+    "category": "tier2_typo_plus_abbrev",
+    "expected_match": true,
+    "a": { "name": "Anthroplc Labs Inc.", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" },
+    "b": { "name": "Anthropic Laboratories Inc.", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-25",
+    "category": "tier1_apostrophe_ampersand",
+    "expected_match": true,
+    "a": { "name": "O'Brien & Gere Engineers, Inc.", "vertical": "public_infra", "hq_city": "Syracuse", "hq_state": "NY" },
+    "b": { "name": "OBrien and Gere Engineers LLC", "vertical": "public_infra", "hq_city": "Syracuse", "hq_state": "NY" }
+  },
+  {
+    "id": "GE-26",
+    "category": "tier1_parenthetical_country",
+    "expected_match": true,
+    "a": { "name": "Edwards Lifesciences Corp. (U.S.)", "vertical": "healthcare", "hq_city": "Irvine", "hq_state": "CA" },
+    "b": { "name": "Edwards Lifesciences Corporation", "vertical": "healthcare", "hq_city": "Irvine", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-27",
+    "category": "tier3_acronym_full",
+    "expected_match": true,
+    "a": { "name": "GDIT", "vertical": "public_infra", "hq_city": "Falls Church", "hq_state": "VA" },
+    "b": { "name": "General Dynamics Information Technology, Inc.", "vertical": "public_infra", "hq_city": "Falls Church", "hq_state": "VA" }
+  },
+  {
+    "id": "GE-28",
+    "category": "tier3_acronym_prefix",
+    "expected_match": true,
+    "a": { "name": "GE HealthCare", "vertical": "healthcare", "hq_city": "Chicago", "hq_state": "IL" },
+    "b": { "name": "General Electric HealthCare Technologies Inc.", "vertical": "healthcare", "hq_city": "Chicago", "hq_state": "IL" }
+  },
+  {
+    "id": "GE-29",
+    "category": "neg_domain_conflict",
+    "expected_match": false,
+    "a": { "name": "Veritas Health Inc.", "vertical": "healthcare", "domain": "veritashealth.com", "hq_state": "IL" },
+    "b": { "name": "Veritas Health Systems LLC", "vertical": "healthcare", "domain": "veritashealthsys.io", "hq_state": "IL" }
+  },
+  {
+    "id": "GE-30",
+    "category": "neg_domain_conflict_tech",
+    "expected_match": false,
+    "a": { "name": "Atlas Cloud Inc.", "vertical": "tech_infra", "domain": "atlascloud.io", "hq_state": "CA" },
+    "b": { "name": "Atlas Cloud Platforms Inc.", "vertical": "tech_infra", "domain": "atlasplatforms.dev", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-31",
+    "category": "neg_generic_prefix_sector",
+    "expected_match": false,
+    "a": { "name": "Apex Construction LLC", "vertical": "public_infra", "hq_state": "TX" },
+    "b": { "name": "Apex Logistics Inc.", "vertical": "public_infra", "hq_state": "TX" }
+  },
+  {
+    "id": "GE-32",
+    "category": "neg_sector_conflict_hc",
+    "expected_match": false,
+    "a": { "name": "Beacon Therapeutics, Inc.", "vertical": "healthcare", "hq_city": "Cambridge", "hq_state": "MA" },
+    "b": { "name": "Beacon Diagnostics, Inc.", "vertical": "healthcare", "hq_city": "Cambridge", "hq_state": "MA" }
+  },
+  {
+    "id": "GE-33",
+    "category": "neg_lookalike_hc",
+    "expected_match": false,
+    "a": { "name": "Medtronic, Inc.", "vertical": "healthcare", "hq_city": "Minneapolis", "hq_state": "MN" },
+    "b": { "name": "Medtrax Medical LLC", "vertical": "healthcare", "hq_city": "Minneapolis", "hq_state": "MN" }
+  },
+  {
+    "id": "GE-34",
+    "category": "neg_lookalike_tech",
+    "expected_match": false,
+    "a": { "name": "Datadog, Inc.", "vertical": "tech_infra", "hq_city": "New York", "hq_state": "NY" },
+    "b": { "name": "DataStax, Inc.", "vertical": "tech_infra", "hq_city": "Santa Clara", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-35",
+    "category": "neg_lookalike_cloud",
+    "expected_match": false,
+    "a": { "name": "Cloudflare, Inc.", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" },
+    "b": { "name": "CloudBees, Inc.", "vertical": "tech_infra", "hq_city": "San Jose", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-36",
+    "category": "neg_lookalike_cross_sector",
+    "expected_match": false,
+    "a": { "name": "Stryker Medical LLC", "vertical": "healthcare", "hq_city": "Kalamazoo", "hq_state": "MI" },
+    "b": { "name": "Striker Defense Systems Inc.", "vertical": "public_infra", "hq_city": "Huntsville", "hq_state": "AL" }
+  },
+  {
+    "id": "GE-37",
+    "category": "neg_subset_trap_hc",
+    "expected_match": false,
+    "a": { "name": "Summit", "vertical": "healthcare", "hq_city": "Denver", "hq_state": "CO" },
+    "b": { "name": "Summit Surgical Robotics Inc.", "vertical": "healthcare", "hq_city": "Boston", "hq_state": "MA" }
+  },
+  {
+    "id": "GE-38",
+    "category": "neg_subset_trap_infra",
+    "expected_match": false,
+    "a": { "name": "United", "vertical": "public_infra", "hq_city": "Chicago", "hq_state": "IL" },
+    "b": { "name": "United Infrastructure Contractors LLC", "vertical": "public_infra", "hq_city": "Atlanta", "hq_state": "GA" }
+  },
+  {
+    "id": "GE-39",
+    "category": "neg_short_domain_conflict",
+    "expected_match": false,
+    "a": { "name": "Linear Systems Inc.", "vertical": "tech_infra", "domain": "linearsys.com", "hq_state": "CA" },
+    "b": { "name": "Linear Orbit, Inc.", "vertical": "tech_infra", "domain": "linear.app", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-40",
+    "category": "neg_horizon_sector",
+    "expected_match": false,
+    "a": { "name": "Horizon Pharma Inc.", "vertical": "healthcare", "hq_city": "Deerfield", "hq_state": "IL" },
+    "b": { "name": "Horizon Dental Supply LLC", "vertical": "healthcare", "hq_city": "Austin", "hq_state": "TX" }
+  },
+  {
+    "id": "GE-41",
+    "category": "neg_directional_pacific_atlantic",
+    "expected_match": false,
+    "a": { "name": "Pacific Civil Engineering Inc.", "vertical": "public_infra", "hq_city": "Seattle", "hq_state": "WA" },
+    "b": { "name": "Atlantic Civil Engineering Inc.", "vertical": "public_infra", "hq_city": "Miami", "hq_state": "FL" }
+  },
+  {
+    "id": "GE-42",
+    "category": "neg_directional_north_south",
+    "expected_match": false,
+    "a": { "name": "North Star Contractors LLC", "vertical": "public_infra", "hq_city": "Minneapolis", "hq_state": "MN" },
+    "b": { "name": "South Star Contractors LLC", "vertical": "public_infra", "hq_city": "Houston", "hq_state": "TX" }
+  },
+  {
+    "id": "GE-43",
+    "category": "neg_shared_ai_token",
+    "expected_match": false,
+    "a": { "name": "Scale AI, Inc.", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" },
+    "b": { "name": "Shield AI, Inc.", "vertical": "tech_infra", "hq_city": "San Diego", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-44",
+    "category": "neg_shared_biotech_token",
+    "expected_match": false,
+    "a": { "name": "Moderna Biotech Inc.", "vertical": "healthcare", "hq_city": "Cambridge", "hq_state": "MA" },
+    "b": { "name": "Vertex Biotech Inc.", "vertical": "healthcare", "hq_city": "Boston", "hq_state": "MA" }
+  },
+  {
+    "id": "GE-45",
+    "category": "neg_shared_security_labs",
+    "expected_match": false,
+    "a": { "name": "Palo Alto Security Labs Inc.", "vertical": "tech_infra", "hq_state": "CA" },
+    "b": { "name": "Sentinel Security Labs Inc.", "vertical": "tech_infra", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-46",
+    "category": "neg_shared_defense_systems",
+    "expected_match": false,
+    "a": { "name": "Raytheon Defense Systems", "vertical": "public_infra", "hq_state": "MA" },
+    "b": { "name": "Vanguard Defense Systems", "vertical": "public_infra", "hq_state": "VA" }
+  },
+  {
+    "id": "GE-47",
+    "category": "neg_alpha_beta",
+    "expected_match": false,
+    "a": { "name": "Alpha MedTech Inc.", "vertical": "healthcare", "hq_state": "CA" },
+    "b": { "name": "Beta MedTech Inc.", "vertical": "healthcare", "hq_state": "CA" }
+  },
+  {
+    "id": "GE-48",
+    "category": "neg_short_one_char_diff",
+    "expected_match": false,
+    "a": { "name": "Vanta Inc.", "vertical": "tech_infra", "hq_city": "San Francisco", "hq_state": "CA" },
+    "b": { "name": "Manta Inc.", "vertical": "tech_infra", "hq_city": "Columbus", "hq_state": "OH" }
+  },
+  {
+    "id": "GE-49",
+    "category": "neg_uei_and_sector_mismatch",
+    "expected_match": false,
+    "a": { "name": "Meridian Energy Partners", "vertical": "public_infra", "uei_or_ein": "MRDN11112222", "hq_state": "TX" },
+    "b": { "name": "Meridian Transit Partners", "vertical": "public_infra", "uei_or_ein": "MRDT33334444", "hq_state": "NY" }
+  },
+  {
+    "id": "GE-50",
+    "category": "neg_provider_vs_device",
+    "expected_match": false,
+    "a": { "name": "Stanford Health Care", "vertical": "healthcare", "hq_city": "Palo Alto", "hq_state": "CA" },
+    "b": { "name": "Stanford Medical Devices Inc.", "vertical": "healthcare", "hq_city": "San Jose", "hq_state": "CA" }
+  }
+]

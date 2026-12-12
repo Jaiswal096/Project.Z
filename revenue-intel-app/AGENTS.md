@@ -854,3 +854,21 @@ See "Theming System" section above or `docs/themes.md`.
 11. **Button loading** - Use `<Button isLoading={isPending}>` for loading states. Uses CSS Grid overlap trick for zero layout shift. When `isLoading` is not passed, button behaves as default shadcn. `SubmitButton` in forms handles this automatically via form `isSubmitting` state.
 12. **Link buttons** - Style a `Link` as a button with `cn(buttonVariants({ variant }))`. Raw `buttonVariants()` keeps both `border-transparent` and the variant's border class, so outline links lose their border.
 13. **Data layer** - Browser code goes `queries.ts` → `service.ts` → `/api/<name>` route handlers → `data.ts`; server prefetches call `data.ts` directly with the same query key. Components import types from `types.ts` and query/mutation options from `queries.ts`; mutation components own invalidation in `onSettled`. Only `data.ts` imports from `@/constants/mock-api*`.
+
+## Revenue Intelligence Architecture Rules (Mandatory)
+1. **Repository Boundary:** Next.js components and Route Handlers MUST access data exclusively through `src/lib/db/repository.ts`. Never import `better-sqlite3` inside UI components or feature folders.
+2. **Supabase Portability:** Keep all SQL queries ANSI-standard across `pipeline/db.py` and `src/lib/db/repository.ts`. Swapping SQLite (`data/local.db`) to Supabase PostgreSQL must require modifying only the adapter connection layer.
+3. **Zero-Hallucination Citation Rule:** Every `signal_events` record requires a verifiable `source_url` and unique `raw_payload_hash`. Every `buying_windows` record must cite real `signal_events.id` values and persist an audit log in `reasoning_traces`.
+4. **UI Design Standard:** Match the light-mode editorial aesthetic in `references/clean-hero.png` and `references/clean-full.png` (crisp 1px borders, neutral surface contrast, monospace date badges, zero purple AI gradients).
+5. **Starter Compliance:** Follow existing Base UI primitives, TanStack Query v5 (`entityQueries`), `nuqs` URL-synced filters, and centralized `src/components/icons.tsx` registry.
+
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
