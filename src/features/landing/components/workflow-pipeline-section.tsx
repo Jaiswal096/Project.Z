@@ -318,7 +318,7 @@ export function WorkflowPipelineSection() {
             </div>
 
             <div className='border-border bg-muted/50 mt-5 space-y-1.5 rounded-xl border p-3.5 font-mono text-[11px]'>
-              <div className='text-muted-foreground'>revenue-intel-app/pipeline/</div>
+              <div className='text-muted-foreground'>pipeline/</div>
               <div className='text-foreground pl-3'>├─ ingest_permits.py (planned)</div>
               <div className='text-foreground pl-3'>├─ ingest_customs.py (planned)</div>
               <div className='text-foreground pl-3'>└─ score_windows.py (planned)</div>
