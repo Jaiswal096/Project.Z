@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { NextRequest, NextResponse } from 'next/server';
-import { runTsBacktestFallback } from '@/lib/backtest-ts';
+import { runTsBacktest } from '@/lib/backtest/ts-engine';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -135,20 +135,17 @@ export async function GET(request: NextRequest) {
         result,
         meta: { executionMode: 'subprocess-fallback', totalLatencyMs: Date.now() - t0 }
       });
-    } catch (subErr) {
-      if (process.env.DB_BACKEND?.trim().toLowerCase() === 'supabase') {
-        const result = await runTsBacktestFallback({
-          useSample: true,
-          minLeadDays: 15,
-          maxLeadDays: 180
-        });
-        return NextResponse.json({
-          mode: 'sample',
-          result,
-          meta: { executionMode: 'typescript-serverless-fallback', totalLatencyMs: Date.now() - t0 }
-        });
-      }
-      throw subErr;
+    } catch {
+      const result = await runTsBacktest({
+        useSample: true,
+        minLeadDays: 15,
+        maxLeadDays: 180
+      });
+      return NextResponse.json({
+        mode: 'sample',
+        result,
+        meta: { executionMode: 'typescript-serverless-fallback', totalLatencyMs: Date.now() - t0 }
+      });
     }
   } catch (error) {
     console.error('[GET /api/backtest] Error:', error);
@@ -277,21 +274,18 @@ export async function POST(request: NextRequest) {
         result,
         meta: { executionMode: 'subprocess-fallback', totalLatencyMs: Date.now() - t0 }
       });
-    } catch (subErr) {
-      if (process.env.DB_BACKEND?.trim().toLowerCase() === 'supabase') {
-        const result = await runTsBacktestFallback({
-          useSample,
-          csvText,
-          minLeadDays,
-          maxLeadDays
-        });
-        return NextResponse.json({
-          mode: useSample ? 'sample' : 'upload',
-          result,
-          meta: { executionMode: 'typescript-serverless-fallback', totalLatencyMs: Date.now() - t0 }
-        });
-      }
-      throw subErr;
+    } catch {
+      const result = await runTsBacktest({
+        useSample,
+        csvText,
+        minLeadDays,
+        maxLeadDays
+      });
+      return NextResponse.json({
+        mode: useSample ? 'sample' : 'upload',
+        result,
+        meta: { executionMode: 'typescript-serverless-fallback', totalLatencyMs: Date.now() - t0 }
+      });
     }
   } catch (error) {
     console.error('[POST /api/backtest] Error:', error);
