@@ -1,0 +1,71 @@
+name: Sync Schema & Pipeline to Supabase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pipeline/schema.postgres.sql'
+      - 'supabase/migrations/**'
+      - 'pipeline/engine.py'
+      - 'pipeline/resolver.py'
+      - 'pipeline/watcher_runner.py'
+      - 'pipeline/async_ingest.py'
+      - 'pipeline/connectors/**'
+  workflow_dispatch:
+
+jobs:
+  sync-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      WEBHOOK_SIGNING_SECRET: ${{ secrets.WEBHOOK_SIGNING_SECRET }}
+    steps:
+      - name: Check SUPABASE_DB_URL secret
+        id: check_secret
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::SUPABASE_DB_URL GitHub secret is not set yet; skipping live Postgres sync. Add SUPABASE_DB_URL (Supabase IPv4 Session Pooler URI, port 5432) in Repository Secrets to enable automatic GitHub-to-Supabase schema & pipeline syncing."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check_secret.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        if: steps.check_secret.outputs.configured == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync pipeline dependencies
+        if: steps.check_secret.outputs.configured == 'true'
+        working-directory: pipeline
+        run: uv sync --frozen || uv sync
+
+      - name: Apply idempotent Postgres schema to Supabase
+        if: steps.check_secret.outputs.configured == 'true'
+        run: |
+          uv run --project pipeline python - << 'EOF'
+          import os
+          from pathlib import Path
+          import psycopg
+
+          sql = Path('pipeline/schema.postgres.sql').read_text(encoding='utf-8')
+          with psycopg.connect(os.environ['DATABASE_URL'], autocommit=True) as conn:
+              conn.execute(sql)
+          print('Applied pipeline/schema.postgres.sql successfully.')
+          EOF
+
+      - name: Refresh buying windows and BYOS watcher counts in Supabase
+        if: steps.check_secret.outputs.configured == 'true'
+        run: |
+          uv run --project pipeline python pipeline/engine.py
+          uv run --project pipeline python pipeline/watcher_runner.py
