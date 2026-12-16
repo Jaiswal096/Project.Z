@@ -1,0 +1,36 @@
+name: Daily SignalLedger Ingestion & Watchers
+
+on:
+  schedule:
+    - cron: '30 12 * * *' # Daily 7:30 AM EST (prevents Supabase 7-day auto-pause)
+  workflow_dispatch:
+
+jobs:
+  ingest-and-synthesize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # MUST be Supabase IPv4 Session Pooler URI (port 5432), not direct IPv6 db.*.supabase.co
+      DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+      WEBHOOK_SIGNING_SECRET: ${{ secrets.WEBHOOK_SIGNING_SECRET }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync isolated pipeline environment
+        working-directory: pipeline
+        run: uv sync --frozen || uv sync
+
+      - name: Run async multi-source ingestion + entity dedupe + buying windows
+        run: uv run --project pipeline python pipeline/async_ingest.py --sources all --limit 60 --full-refresh
+
+      - name: Evaluate active BYOS autonomous watchers
+        run: uv run --project pipeline python pipeline/watcher_runner.py --dispatch

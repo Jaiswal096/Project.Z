@@ -84,7 +84,7 @@ function compileRuleDeterministic(prompt: string): {
   const signalTypes: string[] = [];
 
   if (
-    /\b(health|medtech|medical|biotech|pharma|fda|510k|510\(k\)|de novo|clinical|trial|hospital)\b/i.test(
+    /\b(health|medtech|medical|biotech|pharma|fda|510k|510\(k\)|de novo|clinical|trial|hospital|recall|cgmp|warning|medwatch|displacement)\b/i.test(
       lower
     )
   ) {
@@ -98,7 +98,7 @@ function compileRuleDeterministic(prompt: string): {
     verticals.push('tech_infra');
   }
   if (
-    /\b(federal|contract|award|dod|defense|construction|infra|infrastructure|contractor|usaspending|gov)\b/i.test(
+    /\b(federal|contract|award|dod|defense|construction|infra|infrastructure|contractor|usaspending|gov|renewal|recompete|re-compete|expiration|expiring|option year)\b/i.test(
       lower
     )
   ) {
@@ -109,7 +109,19 @@ function compileRuleDeterministic(prompt: string): {
   if (/de\s*novo/i.test(lower)) signalTypes.push('fda_de_novo_grant');
   if (/phase\s*3/i.test(lower)) signalTypes.push('clinical_trial_phase3');
   if (/phase\s*2/i.test(lower)) signalTypes.push('clinical_trial_phase2');
-  if (/\b(federal|contract|award|dod|prime)\b/i.test(lower))
+  if (/\brecall\b/i.test(lower)) signalTypes.push('fda_recall_displacement');
+  if (/\b(cgmp|enforcement)\b/i.test(lower)) signalTypes.push('fda_cgmp_enforcement_displacement');
+  if (/\b(warning\s*letter|medwatch|safety\s*warning)\b/i.test(lower))
+    signalTypes.push('fda_warning_letter_displacement');
+  if (/\b(expir(?:ing|ation)|re-?compete)\b/i.test(lower))
+    signalTypes.push('federal_contract_expiration_trap');
+  if (/\b(renewal|option\s*year|anniversary|12-?month|24-?month|36-?month)\b/i.test(lower))
+    signalTypes.push('federal_contract_renewal_trap');
+  if (
+    /\b(federal|contract|award|dod|prime)\b/i.test(lower) &&
+    !signalTypes.includes('federal_contract_expiration_trap') &&
+    !signalTypes.includes('federal_contract_renewal_trap')
+  )
     signalTypes.push('federal_contract_award');
   if (/trust\s*center|soc\s*2|vanta|drata/i.test(lower)) signalTypes.push('trust_center_live');
   if (/\b(dns|sso|okta|dmarc)\b/i.test(lower)) signalTypes.push('dns_security_identity_stack');

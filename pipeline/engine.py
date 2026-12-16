@@ -126,6 +126,36 @@ SIGNAL_METADATA: dict[str, dict] = {
         "roles": ["CTO", "VP of Infrastructure", "Director of IT"],
         "angle": "cloud DNS/DMARC posture reveals active SaaS expansion or email/infrastructure hardening gaps",
     },
+    "federal_contract_expiration_trap": {
+        "weight": 0.93,
+        "duration_days": 150,
+        "roles": ["VP of Capture & Proposals", "Director of Program Management", "Chief Financial Officer"],
+        "angle": "imminent federal contract expiration opens an urgent 90-180 day re-compete defense and incumbent displacement window",
+    },
+    "federal_contract_renewal_trap": {
+        "weight": 0.88,
+        "duration_days": 120,
+        "roles": ["Director of Program Management", "VP of Operations", "Head of Procurement"],
+        "angle": "upcoming 12/24/36-month option-year anniversary triggers vendor re-pricing, compliance audits, and stack renewal reviews",
+    },
+    "fda_recall_displacement": {
+        "weight": 0.91,
+        "duration_days": 120,
+        "roles": ["VP of Quality & Regulatory", "Head of CAPA / Compliance", "Chief Commercial Officer"],
+        "angle": "Class I/II FDA device recall triggers mandatory QMS/CAPA remediation spend and opens immediate competitor displacement across buyers",
+    },
+    "fda_cgmp_enforcement_displacement": {
+        "weight": 0.89,
+        "duration_days": 120,
+        "roles": ["VP of Quality Assurance", "Head of Manufacturing Compliance", "Chief Regulatory Officer"],
+        "angle": "FDA CGMP enforcement action drives urgent remediation consulting, QA software, and secondary supplier qualification",
+    },
+    "fda_warning_letter_displacement": {
+        "weight": 0.92,
+        "duration_days": 120,
+        "roles": ["VP of Regulatory Affairs", "VP of Quality & Compliance", "General Counsel"],
+        "angle": "public FDA MedWatch safety/warning notice demands rapid corrective action and creates competitive replacement urgency",
+    },
 }
 
 DEFAULT_META = {

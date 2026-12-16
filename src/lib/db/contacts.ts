@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { SupabaseContactRepository } from './supabase-repository';
 
 if (typeof window !== 'undefined') {
   throw new Error('src/lib/db/contacts.ts is server-only.');
@@ -63,7 +64,10 @@ const globalForDb = globalThis as unknown as {
 
 function getSqliteDb(): Database.Database {
   if (!globalForDb.__revIntelSqlite) {
-    const dbPath = path.resolve(process.cwd(), process.env.SQLITE_DB_PATH ?? './data/local.db');
+    const dbPath = path.resolve(
+      /*turbopackIgnore: true*/ process.cwd(),
+      process.env.SQLITE_DB_PATH ?? './data/local.db'
+    );
     const conn = new Database(dbPath, { fileMustExist: true });
     conn.pragma('journal_mode = WAL');
     conn.pragma('foreign_keys = ON');
@@ -188,11 +192,14 @@ let cachedContactRepo: ContactRepository | null = null;
 
 export function getContactRepository(): ContactRepository {
   if (!cachedContactRepo) {
-    const backend = process.env.DB_BACKEND ?? 'sqlite';
-    if (backend !== 'sqlite') {
+    const backend = (process.env.DB_BACKEND ?? 'sqlite').trim().toLowerCase();
+    if (backend === 'supabase') {
+      cachedContactRepo = new SupabaseContactRepository();
+    } else if (backend === 'sqlite') {
+      cachedContactRepo = new SqliteContactRepository();
+    } else {
       throw new Error(`Unsupported DB_BACKEND="${backend}" for ContactRepository.`);
     }
-    cachedContactRepo = new SqliteContactRepository();
   }
   return cachedContactRepo;
 }

@@ -5,10 +5,7 @@ import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-
-from sqlalchemy import create_engine, event, select
-from sqlalchemy.engine import Engine
-from sqlalchemy.orm import Session, sessionmaker
+from typing import Any
 
 from models import (
     Base,
@@ -23,12 +20,21 @@ from models import (
     normalize_company_name,
     utc_now_str,
 )
+from sqlalchemy import create_engine, event, select
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _resolve_database_url() -> str:
     raw = os.getenv("DATABASE_URL", "").strip()
+    if raw.startswith("postgres://"):
+        raw = "postgresql+psycopg://" + raw.removeprefix("postgres://")
+    elif raw.startswith("postgresql://"):
+        raw = "postgresql+psycopg://" + raw.removeprefix("postgresql://")
+
     if raw and not raw.startswith("sqlite:///./"):
         return raw
     if raw.startswith("sqlite:///./"):
@@ -39,13 +45,21 @@ def _resolve_database_url() -> str:
 
 DATABASE_URL = _resolve_database_url()
 IS_SQLITE = DATABASE_URL.startswith("sqlite:")
+IS_TX_POOLER = ":6543/" in DATABASE_URL
 
-engine: Engine = create_engine(
-    DATABASE_URL,
-    future=True,
-    pool_pre_ping=True,
-    connect_args={"check_same_thread": False} if IS_SQLITE else {},
-)
+engine_kwargs: dict[str, Any] = {"future": True, "pool_pre_ping": True}
+if IS_SQLITE:
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+elif IS_TX_POOLER:
+    # Supavisor Transaction Mode (port 6543) requires NullPool + disabled prepared statements
+    engine_kwargs["poolclass"] = NullPool
+    engine_kwargs["connect_args"] = {"prepare_threshold": None}
+else:
+    # Supavisor Session Mode (port 5432) — ideal for GitHub Actions & local Python workers
+    engine_kwargs["pool_size"] = 3
+    engine_kwargs["max_overflow"] = 2
+
+engine: Engine = create_engine(DATABASE_URL, **engine_kwargs)
 
 if IS_SQLITE:
 

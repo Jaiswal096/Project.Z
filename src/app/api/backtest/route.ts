@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { NextRequest, NextResponse } from 'next/server';
+import { runTsBacktestFallback } from '@/lib/backtest-ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -120,19 +121,35 @@ export async function GET(request: NextRequest) {
     });
     if (warm.ok) return NextResponse.json(warm.data);
 
-    const result = await executeBacktesterSubprocess({
-      csvPath: samplePath,
-      generateSample: !sampleExists,
-      minLeadDays: 15,
-      maxLeadDays: 180,
-      persist: false
-    });
+    try {
+      const result = await executeBacktesterSubprocess({
+        csvPath: samplePath,
+        generateSample: !sampleExists,
+        minLeadDays: 15,
+        maxLeadDays: 180,
+        persist: false
+      });
 
-    return NextResponse.json({
-      mode: 'sample',
-      result,
-      meta: { executionMode: 'subprocess-fallback', totalLatencyMs: Date.now() - t0 }
-    });
+      return NextResponse.json({
+        mode: 'sample',
+        result,
+        meta: { executionMode: 'subprocess-fallback', totalLatencyMs: Date.now() - t0 }
+      });
+    } catch (subErr) {
+      if (process.env.DB_BACKEND?.trim().toLowerCase() === 'supabase') {
+        const result = await runTsBacktestFallback({
+          useSample: true,
+          minLeadDays: 15,
+          maxLeadDays: 180
+        });
+        return NextResponse.json({
+          mode: 'sample',
+          result,
+          meta: { executionMode: 'typescript-serverless-fallback', totalLatencyMs: Date.now() - t0 }
+        });
+      }
+      throw subErr;
+    }
   } catch (error) {
     console.error('[GET /api/backtest] Error:', error);
     return NextResponse.json(
@@ -246,19 +263,36 @@ export async function POST(request: NextRequest) {
       await writeFile(csvPath, csvText ?? '', 'utf8');
     }
 
-    const result = await executeBacktesterSubprocess({
-      csvPath,
-      generateSample,
-      minLeadDays,
-      maxLeadDays,
-      persist
-    });
+    try {
+      const result = await executeBacktesterSubprocess({
+        csvPath,
+        generateSample,
+        minLeadDays,
+        maxLeadDays,
+        persist
+      });
 
-    return NextResponse.json({
-      mode: useSample ? 'sample' : 'upload',
-      result,
-      meta: { executionMode: 'subprocess-fallback', totalLatencyMs: Date.now() - t0 }
-    });
+      return NextResponse.json({
+        mode: useSample ? 'sample' : 'upload',
+        result,
+        meta: { executionMode: 'subprocess-fallback', totalLatencyMs: Date.now() - t0 }
+      });
+    } catch (subErr) {
+      if (process.env.DB_BACKEND?.trim().toLowerCase() === 'supabase') {
+        const result = await runTsBacktestFallback({
+          useSample,
+          csvText,
+          minLeadDays,
+          maxLeadDays
+        });
+        return NextResponse.json({
+          mode: useSample ? 'sample' : 'upload',
+          result,
+          meta: { executionMode: 'typescript-serverless-fallback', totalLatencyMs: Date.now() - t0 }
+        });
+      }
+      throw subErr;
+    }
   } catch (error) {
     console.error('[POST /api/backtest] Error:', error);
     return NextResponse.json(

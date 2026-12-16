@@ -32,6 +32,7 @@
     "@sentry/nextjs": "^11.16.0",
     "@shadcn/helpers": "^0.2.0",
     "@shadcn/react": "^0.3.1",
+    "@supabase/supabase-js": "^2.120.1",
     "@tabler/icons-react": "^3.52.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tanstack/react-form": "^1.33.5",

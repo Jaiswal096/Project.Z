@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { SupabaseWatcherRepository } from './supabase-repository';
 import type { BuyingWindow, Company, ProspectListItem, Vertical, WindowStatus } from './types';
 
 if (typeof window !== 'undefined') {
@@ -18,7 +19,12 @@ export const VALID_SIGNAL_TYPES = [
   'dns_cloud_infra_footprint',
   'github_iac_adoption',
   'github_security_compliance',
-  'github_ai_agent_infra'
+  'github_ai_agent_infra',
+  'federal_contract_expiration_trap',
+  'federal_contract_renewal_trap',
+  'fda_recall_displacement',
+  'fda_cgmp_enforcement_displacement',
+  'fda_warning_letter_displacement'
 ] as const;
 
 export interface WatcherRuleSpec {
@@ -83,7 +89,10 @@ const globalForDb = globalThis as unknown as {
 
 function getSqliteDb(): Database.Database {
   if (!globalForDb.__revIntelSqlite) {
-    const dbPath = path.resolve(process.cwd(), process.env.SQLITE_DB_PATH ?? './data/local.db');
+    const dbPath = path.resolve(
+      /*turbopackIgnore: true*/ process.cwd(),
+      process.env.SQLITE_DB_PATH ?? './data/local.db'
+    );
     const conn = new Database(dbPath, { fileMustExist: true });
     conn.pragma('journal_mode = WAL');
     conn.pragma('foreign_keys = ON');
@@ -474,11 +483,14 @@ let cachedWatcherRepo: WatcherRepository | null = null;
 
 export function getWatcherRepository(): WatcherRepository {
   if (!cachedWatcherRepo) {
-    const backend = process.env.DB_BACKEND ?? 'sqlite';
-    if (backend !== 'sqlite') {
+    const backend = (process.env.DB_BACKEND ?? 'sqlite').trim().toLowerCase();
+    if (backend === 'supabase') {
+      cachedWatcherRepo = new SupabaseWatcherRepository();
+    } else if (backend === 'sqlite') {
+      cachedWatcherRepo = new SqliteWatcherRepository();
+    } else {
       throw new Error(`Unsupported DB_BACKEND="${backend}" for WatcherRepository.`);
     }
-    cachedWatcherRepo = new SqliteWatcherRepository();
   }
   return cachedWatcherRepo;
 }

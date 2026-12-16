@@ -26,14 +26,10 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
   );
 
-  // 1. Local Development & Investor Demo Auth Bypass
-  if (
-    !hasClerkKeys &&
-    process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === 'true' &&
-    process.env.NODE_ENV !== 'production'
-  ) {
+  // 1. Local Development & Hosted Demo Auth Bypass (only active when Clerk keys are absent)
+  if (!hasClerkKeys && process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === 'true') {
     const response = NextResponse.next();
-    response.headers.set('x-auth-mode', 'local-dev-bypass');
+    response.headers.set('x-auth-mode', 'demo-bypass');
     return response;
   }
 

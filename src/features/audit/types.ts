@@ -37,7 +37,12 @@ export const SIGNAL_TYPE_LABELS: Record<string, string> = {
   dns_cloud_infra_footprint: 'DNS Cloud',
   github_iac_adoption: 'GitHub IaC',
   github_security_compliance: 'GitHub SecOps',
-  github_ai_agent_infra: 'GitHub AI Infra'
+  github_ai_agent_infra: 'GitHub AI Infra',
+  federal_contract_expiration_trap: 'Contract Re-Compete',
+  federal_contract_renewal_trap: 'Option-Year Trap',
+  fda_recall_displacement: 'FDA Recall',
+  fda_cgmp_enforcement_displacement: 'FDA CGMP Action',
+  fda_warning_letter_displacement: 'FDA Warning Alert'
 };
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];

@@ -42,6 +42,7 @@ _load_dotenv_local()
 
 from connectors.clinicaltrials import fetch_clinical_trials
 from connectors.openfda import fetch_openfda_clearances
+from connectors.renewals import fetch_renewal_and_displacement_signals_async
 from connectors.tech_signals import (
     DEFAULT_TECH_DOMAINS,
     TRUST_CENTER_CNAMES,
@@ -63,7 +64,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("async_ingest")
 
-VALID_SOURCES = ("openfda", "clinicaltrials", "usaspending", "tech_signals")
+VALID_SOURCES = ("openfda", "clinicaltrials", "usaspending", "tech_signals", "renewals")
 
 
 @dataclass
@@ -330,6 +331,12 @@ async def _fetch_source_concurrent(
                 days_back=days_back,
                 extra_domains=tech_domains,
                 dns_concurrency=dns_concurrency,
+            )
+        elif source == "renewals":
+            events = await fetch_renewal_and_displacement_signals_async(
+                limit=limit,
+                days_back=max(120, days_back),
+                min_award_usd=min_award_usd,
             )
         else:
             raise ValueError(f"Unknown source: {source}")

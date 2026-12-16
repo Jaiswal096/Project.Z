@@ -1,5 +1,6 @@
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { SupabaseRevenueIntelRepository } from './supabase-repository';
 import type {
   AccountDossier,
   BuyingWindow,
@@ -28,7 +29,10 @@ const globalForDb = globalThis as unknown as {
 
 function getSqliteConnection(): Database.Database {
   if (!globalForDb.revIntelSqlite) {
-    const dbPath = path.resolve(process.cwd(), process.env.SQLITE_DB_PATH ?? './data/local.db');
+    const dbPath = path.resolve(
+      /*turbopackIgnore: true*/ process.cwd(),
+      process.env.SQLITE_DB_PATH ?? './data/local.db'
+    );
     const conn = new Database(dbPath, { fileMustExist: true });
     conn.pragma('journal_mode = WAL');
     conn.pragma('foreign_keys = ON');
@@ -367,13 +371,14 @@ let cachedRepo: RevenueIntelRepository | null = null;
 
 export function getRepository(): RevenueIntelRepository {
   if (!cachedRepo) {
-    const backend = process.env.DB_BACKEND ?? 'sqlite';
-    if (backend !== 'sqlite') {
-      throw new Error(
-        `Unsupported DB_BACKEND="${backend}". Wire Supabase adapter here when migrating.`
-      );
+    const backend = (process.env.DB_BACKEND ?? 'sqlite').trim().toLowerCase();
+    if (backend === 'supabase') {
+      cachedRepo = new SupabaseRevenueIntelRepository();
+    } else if (backend === 'sqlite') {
+      cachedRepo = new SqliteRevenueIntelRepository();
+    } else {
+      throw new Error(`Unsupported DB_BACKEND="${backend}" for RevenueIntelRepository.`);
     }
-    cachedRepo = new SqliteRevenueIntelRepository();
   }
   return cachedRepo;
 }

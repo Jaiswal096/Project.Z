@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -16,7 +17,7 @@ REPO_ROOT = PIPELINE_DIR.parent
 if str(PIPELINE_DIR) not in sys.path:
     sys.path.insert(0, str(PIPELINE_DIR))
 
-from db import get_session, init_db
+from db import IS_SQLITE, get_session, init_db
 from models import BuyingWindowORM, CompanyORM, ReasoningTraceORM, SignalEventORM
 from notifier import build_slack_blocks, build_webhook_payload, sign_payload
 
@@ -29,9 +30,14 @@ logger = logging.getLogger("watcher_runner")
 
 
 def _ensure_watcher_table(session) -> None:
+    default_ts = (
+        "(datetime('now'))"
+        if IS_SQLITE
+        else "to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')"
+    )
     session.execute(
         text(
-            """
+            f"""
             CREATE TABLE IF NOT EXISTS watcher_rules (
               id TEXT PRIMARY KEY,
               name TEXT NOT NULL,
@@ -42,7 +48,7 @@ def _ensure_watcher_table(session) -> None:
               is_active INTEGER NOT NULL DEFAULT 1,
               match_count INTEGER NOT NULL DEFAULT 0,
               last_evaluated_at TEXT,
-              created_at TEXT NOT NULL DEFAULT (datetime('now'))
+              created_at TEXT NOT NULL DEFAULT {default_ts}
             )
             """
         )
@@ -110,8 +116,9 @@ def evaluate_spec_in_python(session, spec: dict[str, Any]) -> list[tuple[Company
     return matches
 
 
-def run_watchers(dispatch: bool = False, webhook_secret: str = "local-dev-secret") -> None:
+def run_watchers(dispatch: bool = False, webhook_secret: str | None = None) -> None:
     init_db()
+    secret = (webhook_secret or os.getenv("WEBHOOK_SIGNING_SECRET", "")).strip() or "local-dev-secret"
     now_iso = datetime.now(UTC).isoformat()
 
     with get_session() as session:
@@ -152,7 +159,7 @@ def run_watchers(dispatch: bool = False, webhook_secret: str = "local-dev-secret
                             headers={
                                 "Content-Type": "application/json",
                                 "X-SignalLedger-Event": "watcher.matched",
-                                "X-SignalLedger-Signature": sign_payload(raw, webhook_secret),
+                                "X-SignalLedger-Signature": sign_payload(raw, secret),
                             },
                         )
                         print(f"      -> Dispatched top match to Webhook (HTTP {resp.status_code})")
