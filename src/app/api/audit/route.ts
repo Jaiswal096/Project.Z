@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getRepository } from '@/lib/db/repository';
+import { isPrivateOrBlockedHost, safeOutboundFetch } from '@/lib/ssrf';
 import type { ProspectListItem, Vertical } from '@/lib/db/types';
 
 export const runtime = 'nodejs';
@@ -19,44 +20,79 @@ interface ExtractedIcp {
 
 const VERTICAL_KEYWORD_BANK: Record<Vertical, string[]> = {
   healthcare: [
-    'fda', 'clinical', 'trial', 'biotech', 'pharma', 'medical', 'device', 'patient',
-    'hospital', 'health', 'diagnostic', 'regulatory', 'qms', 'hipaa', 'ehr', 'lab',
-    'life sciences', 'therapeutic', 'cro', 'surgical', 'medtech'
+    'fda',
+    'clinical',
+    'trial',
+    'biotech',
+    'pharma',
+    'medical',
+    'device',
+    'patient',
+    'hospital',
+    'health',
+    'diagnostic',
+    'regulatory',
+    'qms',
+    'hipaa',
+    'ehr',
+    'lab',
+    'life sciences',
+    'therapeutic',
+    'cro',
+    'surgical',
+    'medtech'
   ],
   tech_infra: [
-    'cloud', 'kubernetes', 'terraform', 'devops', 'security', 'soc 2', 'soc2', 'compliance',
-    'observability', 'api', 'developer', 'infra', 'infrastructure', 'saas', 'ai', 'llm',
-    'agent', 'mcp', 'cybersecurity', 'identity', 'sso', 'data', 'pipeline', 'github', 'ci/cd'
+    'cloud',
+    'kubernetes',
+    'terraform',
+    'devops',
+    'security',
+    'soc 2',
+    'soc2',
+    'compliance',
+    'observability',
+    'api',
+    'developer',
+    'infra',
+    'infrastructure',
+    'saas',
+    'ai',
+    'llm',
+    'agent',
+    'mcp',
+    'cybersecurity',
+    'identity',
+    'sso',
+    'data',
+    'pipeline',
+    'github',
+    'ci/cd'
   ],
   public_infra: [
-    'construction', 'contractor', 'federal', 'government', 'defense', 'dod', 'procurement',
-    'logistics', 'fleet', 'freight', 'manufacturing', 'supply chain', 'energy', 'grid',
-    'utilities', 'infrastructure', 'industrial', 'equipment', 'safety', 'osha', 'erp'
+    'construction',
+    'contractor',
+    'federal',
+    'government',
+    'defense',
+    'dod',
+    'procurement',
+    'logistics',
+    'fleet',
+    'freight',
+    'manufacturing',
+    'supply chain',
+    'energy',
+    'grid',
+    'utilities',
+    'infrastructure',
+    'industrial',
+    'equipment',
+    'safety',
+    'osha',
+    'erp'
   ]
 };
-
-function isPrivateOrBlockedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (
-    host === 'localhost' ||
-    host === '0.0.0.0' ||
-    host === '::1' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host.endsWith('.localhost')
-  ) {
-    return true;
-  }
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-  }
-  return false;
-}
 
 function normalizeInputUrl(raw: string): URL | null {
   const trimmed = raw.trim();
@@ -72,7 +108,11 @@ function normalizeInputUrl(raw: string): URL | null {
   }
 }
 
-function stripHtmlToReadableText(html: string): { title: string; description: string; bodyText: string } {
+function stripHtmlToReadableText(html: string): {
+  title: string;
+  description: string;
+  bodyText: string;
+} {
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const descMatch =
     html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i) ??
@@ -103,16 +143,19 @@ async function fetchWebsiteSnapshot(url: URL): Promise<{
   bodyText: string;
 }> {
   try {
-    const resp = await fetch(url.toString(), {
-      method: 'GET',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(7000),
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; RevenueIntelAuditBot/1.0)',
-        Accept: 'text/html,application/xhtml+xml'
+    const resp = await safeOutboundFetch(url, {
+      allowedProtocols: ['http:', 'https:'],
+      maxRedirects: 3,
+      init: {
+        method: 'GET',
+        signal: AbortSignal.timeout(7000),
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; RevenueIntelAuditBot/1.0)',
+          Accept: 'text/html,application/xhtml+xml'
+        }
       }
     });
-    if (!resp.ok) {
+    if (!resp || !resp.ok) {
       return { status: 'fallback_domain_only', title: url.hostname, description: '', bodyText: '' };
     }
     const html = (await resp.text()).slice(0, 180_000);
@@ -128,7 +171,8 @@ function extractIcpDeterministic(
 ): ExtractedIcp {
   const brand = url.hostname.replace(/^www\./, '').split('.')[0] ?? url.hostname;
   const sellerName = brand.charAt(0).toUpperCase() + brand.slice(1);
-  const corpus = `${url.hostname} ${snapshot.title} ${snapshot.description} ${snapshot.bodyText}`.toLowerCase();
+  const corpus =
+    `${url.hostname} ${snapshot.title} ${snapshot.description} ${snapshot.bodyText}`.toLowerCase();
 
   const scores: Record<Vertical, { score: number; hits: string[] }> = {
     healthcare: { score: 0, hits: [] },
@@ -145,22 +189,27 @@ function extractIcpDeterministic(
     }
   }
 
-  const ranked = VALID_VERTICALS
-    .map((v) => ({ vertical: v, ...scores[v] }))
-    .toSorted((a, b) => b.score - a.score);
+  const ranked = VALID_VERTICALS.map((v) => ({ vertical: v, ...scores[v] })).toSorted(
+    (a, b) => b.score - a.score
+  );
 
   const topVerticals: Vertical[] =
     ranked[0].score > 0
-      ? ranked.filter((r) => r.score > 0).slice(0, 2).map((r) => r.vertical)
+      ? ranked
+          .filter((r) => r.score > 0)
+          .slice(0, 2)
+          .map((r) => r.vertical)
       : ['tech_infra', 'healthcare', 'public_infra'];
 
-  const matchedKeywords = Array.from(
-    new Set(ranked.flatMap((r) => r.hits))
-  ).slice(0, 8);
+  const matchedKeywords = Array.from(new Set(ranked.flatMap((r) => r.hits))).slice(0, 8);
 
   const primary = topVerticals[0];
   const defaultBuyers: Record<Vertical, string[]> = {
-    healthcare: ['VP of Clinical Operations', 'VP of Quality & Regulatory', 'Head of Commercialization'],
+    healthcare: [
+      'VP of Clinical Operations',
+      'VP of Quality & Regulatory',
+      'Head of Commercialization'
+    ],
     tech_infra: ['VP of Engineering', 'CISO', 'Head of Platform & Infrastructure'],
     public_infra: ['VP of Operations', 'Director of Program Management', 'Chief Financial Officer']
   };
@@ -175,7 +224,10 @@ function extractIcpDeterministic(
     whatTheySell: whatTheySell.slice(0, 220),
     targetBuyers: defaultBuyers[primary],
     verticals: topVerticals,
-    keywords: matchedKeywords.length > 0 ? matchedKeywords : [primary.replace('_', ' '), 'compliance', 'operations'],
+    keywords:
+      matchedKeywords.length > 0
+        ? matchedKeywords
+        : [primary.replace('_', ' '), 'compliance', 'operations'],
     outreachAngle: `Anchor outreach to verified public-record milestones opening budget for ${sellerName}.`
   };
 }
@@ -223,7 +275,9 @@ async function extractIcpWithGemini(
     const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!rawText) return null;
 
-    const parsed = JSON.parse(rawText.replace(/^```(?:json)?\s*|\s*```$/g, '').trim()) as Partial<ExtractedIcp>;
+    const parsed = JSON.parse(
+      rawText.replace(/^```(?:json)?\s*|\s*```$/g, '').trim()
+    ) as Partial<ExtractedIcp>;
     const cleanVerticals = (Array.isArray(parsed.verticals) ? parsed.verticals : []).filter(
       (v): v is Vertical => VALID_VERTICAL_SET.has(v as Vertical)
     );
@@ -234,15 +288,17 @@ async function extractIcpWithGemini(
     return {
       sellerName: String(parsed.sellerName).slice(0, 100),
       whatTheySell: String(parsed.whatTheySell).slice(0, 220),
-      targetBuyers: Array.isArray(parsed.targetBuyers) && parsed.targetBuyers.length > 0
-        ? parsed.targetBuyers.map(String).slice(0, 4)
-        : ['VP of Operations', 'VP of Engineering'],
+      targetBuyers:
+        Array.isArray(parsed.targetBuyers) && parsed.targetBuyers.length > 0
+          ? parsed.targetBuyers.map(String).slice(0, 4)
+          : ['VP of Operations', 'VP of Engineering'],
       verticals: cleanVerticals.slice(0, 2),
       keywords: Array.isArray(parsed.keywords)
         ? parsed.keywords.map(String).filter(Boolean).slice(0, 8)
         : [],
       outreachAngle: String(
-        parsed.outreachAngle ?? 'Reach out referencing the exact operational trigger opening their buying window.'
+        parsed.outreachAngle ??
+          'Reach out referencing the exact operational trigger opening their buying window.'
       ).slice(0, 240)
     };
   } catch {
@@ -253,9 +309,15 @@ async function extractIcpWithGemini(
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
   try {
-    const body = (await request.json().catch(() => null)) as { url?: unknown; limit?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as {
+      url?: unknown;
+      limit?: unknown;
+    } | null;
     if (!body || typeof body.url !== 'string') {
-      return NextResponse.json({ error: 'Request body must include a valid "url" string.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Request body must include a valid "url" string.' },
+        { status: 400 }
+      );
     }
 
     const parsedUrl = normalizeInputUrl(body.url);
@@ -312,9 +374,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('[POST /api/audit] Error:', error);
-    return NextResponse.json(
-      { error: 'Failed to run live buying-window audit.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to run live buying-window audit.' }, { status: 500 });
   }
 }

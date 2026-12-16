@@ -1,35 +1,13 @@
 import { createHmac } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRepository } from '@/lib/db/repository';
+import { isPrivateOrBlockedHost, safeOutboundFetch } from '@/lib/ssrf';
 import type { ProspectListItem, Vertical } from '@/lib/db/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const VALID_VERTICALS = new Set<Vertical>(['healthcare', 'tech_infra', 'public_infra']);
-
-function isPrivateOrBlockedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (
-    host === 'localhost' ||
-    host === '0.0.0.0' ||
-    host === '::1' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host.endsWith('.localhost')
-  ) {
-    return true;
-  }
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-  }
-  return false;
-}
 
 function validateOutboundUrl(raw: string, channel: 'slack' | 'webhook'): URL | null {
   try {
@@ -277,12 +255,23 @@ export async function POST(request: NextRequest) {
       headers['X-SignalLedger-Signature'] = signature;
     }
 
-    const resp = await fetch(parsedUrl.toString(), {
-      method: 'POST',
-      headers,
-      body: outboundBody,
-      signal: AbortSignal.timeout(10_000)
+    const resp = await safeOutboundFetch(parsedUrl, {
+      allowedProtocols: ['https:'],
+      requiredHostname: body.channel === 'slack' ? 'hooks.slack.com' : undefined,
+      maxRedirects: 0,
+      init: {
+        method: 'POST',
+        headers,
+        body: outboundBody,
+        signal: AbortSignal.timeout(10_000)
+      }
     });
+    if (!resp) {
+      return NextResponse.json(
+        { error: 'Outbound webhook URL blocked by SSRF or redirect validation.' },
+        { status: 400 }
+      );
+    }
 
     return NextResponse.json({
       dispatched: resp.ok,
