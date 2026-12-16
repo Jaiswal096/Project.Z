@@ -6,6 +6,7 @@ const clerkHandler = clerkMiddleware();
 
 const PUBLIC_PATHS = [
   '/',
+  '/api/health',
   '/api/audit',
   '/api/prospects',
   '/api/backtest',

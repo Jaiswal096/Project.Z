@@ -1,34 +1,16 @@
-import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import { promisify } from 'node:util';
 import { NextRequest, NextResponse } from 'next/server';
 import { runTsBacktest } from '@/lib/backtest/ts-engine';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const execFileAsync = promisify(execFile);
 const MAX_CSV_BYTES = 5 * 1024 * 1024; // 5 MB
-const WORKER_URL = (process.env.PIPELINE_WORKER_URL ?? 'http://127.0.0.1:8001').replace(/\/$/, '');
+const WORKER_URL = process.env.PIPELINE_WORKER_URL?.trim().replace(/\/$/, '') || '';
 
 function clampLeadDays(raw: unknown, fallback: number, min: number, max: number): number {
   const num = typeof raw === 'number' ? raw : Number.parseInt(String(raw ?? ''), 10);
   if (!Number.isFinite(num)) return fallback;
   return Math.min(max, Math.max(min, Math.round(num)));
-}
-
-function resolvePythonInvocation(repoRoot: string): { cmd: string; baseArgs: string[] } {
-  const pipelineDir = path.join(repoRoot, 'pipeline');
-  const scriptPath = path.join(pipelineDir, 'backtest.py');
-
-  const unixPython = path.join(pipelineDir, '.venv', 'bin', 'python');
-  const winPython = path.join(pipelineDir, '.venv', 'Scripts', 'python.exe');
-  if (existsSync(unixPython)) return { cmd: unixPython, baseArgs: [scriptPath] };
-  if (existsSync(winPython)) return { cmd: winPython, baseArgs: [scriptPath] };
-  return { cmd: 'uv', baseArgs: ['run', '--project', pipelineDir, 'python', scriptPath] };
 }
 
 async function tryWarmFastApiWorker(payload: {
@@ -40,12 +22,14 @@ async function tryWarmFastApiWorker(payload: {
 }): Promise<
   { ok: true; data: unknown } | { ok: false; clientError?: { status: number; message: string } }
 > {
+  if (!WORKER_URL) return { ok: false };
+
   try {
     const resp = await fetch(`${WORKER_URL}/backtest`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(15_000)
+      signal: AbortSignal.timeout(12_000)
     });
 
     if (resp.status >= 400 && resp.status < 500) {
@@ -56,58 +40,19 @@ async function tryWarmFastApiWorker(payload: {
       };
     }
     if (!resp.ok) return { ok: false };
-
     return { ok: true, data: await resp.json() };
   } catch {
-    // Worker offline or unreachable -> cleanly fall back to subprocess
     return { ok: false };
   }
 }
 
-async function executeBacktesterSubprocess(options: {
-  csvPath: string;
-  generateSample?: boolean;
-  minLeadDays: number;
-  maxLeadDays: number;
-  persist: boolean;
-}) {
-  const repoRoot = process.cwd();
-  const { cmd, baseArgs } = resolvePythonInvocation(repoRoot);
-
-  const args = [...baseArgs];
-  if (options.generateSample) args.push('--generate-sample', options.csvPath);
-  args.push(
-    '--csv',
-    options.csvPath,
-    '--min-lead-days',
-    String(options.minLeadDays),
-    '--max-lead-days',
-    String(options.maxLeadDays),
-    '--json'
-  );
-  if (options.persist) args.push('--persist');
-
-  const { stdout, stderr } = await execFileAsync(cmd, args, {
-    cwd: repoRoot,
-    timeout: 30_000,
-    maxBuffer: 10 * 1024 * 1024
-  });
-
-  const trimmed = stdout.trim();
-  if (!trimmed) throw new Error(stderr.trim() || 'Backtester returned empty stdout.');
-  return JSON.parse(trimmed);
-}
-
 export async function GET(request: NextRequest) {
   try {
-    const samplePath = path.join(process.cwd(), 'data', 'sample_crm_deals.csv');
-    const sampleExists = existsSync(samplePath);
     const runSample = request.nextUrl.searchParams.get('runSample') === 'true';
-
     if (!runSample) {
       return NextResponse.json({
-        sampleAvailable: sampleExists,
-        workerUrl: WORKER_URL,
+        engine: WORKER_URL ? 'fastapi-or-ts-serverless' : 'ts-serverless-native',
+        sampleAvailable: true,
         requiredColumns: ['company_name', 'outcome', 'close_date', 'deal_value']
       });
     }
@@ -121,36 +66,16 @@ export async function GET(request: NextRequest) {
     });
     if (warm.ok) return NextResponse.json(warm.data);
 
-    try {
-      const result = await executeBacktesterSubprocess({
-        csvPath: samplePath,
-        generateSample: !sampleExists,
-        minLeadDays: 15,
-        maxLeadDays: 180,
-        persist: false
-      });
-
-      return NextResponse.json({
-        mode: 'sample',
-        result,
-        meta: { executionMode: 'subprocess-fallback', totalLatencyMs: Date.now() - t0 }
-      });
-    } catch {
-      const result = await runTsBacktest({
-        useSample: true,
-        minLeadDays: 15,
-        maxLeadDays: 180
-      });
-      return NextResponse.json({
-        mode: 'sample',
-        result,
-        meta: { executionMode: 'typescript-serverless-fallback', totalLatencyMs: Date.now() - t0 }
-      });
-    }
+    const result = await runTsBacktest({ useSample: true, minLeadDays: 15, maxLeadDays: 180 });
+    return NextResponse.json({
+      mode: 'sample',
+      result,
+      meta: { executionMode: 'ts-serverless-native', totalLatencyMs: Date.now() - t0 }
+    });
   } catch (error) {
     console.error('[GET /api/backtest] Error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to execute sample backtest.' },
+      { error: error instanceof Error ? error.message : 'Sample backtest failed.' },
       { status: 500 }
     );
   }
@@ -158,12 +83,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const t0 = Date.now();
-  let tempDir: string | null = null;
 
   try {
     const contentType = request.headers.get('content-type') ?? '';
-    const samplePath = path.join(process.cwd(), 'data', 'sample_crm_deals.csv');
-
     let useSample = false;
     let csvText: string | undefined;
     let minLeadDays = 15;
@@ -232,7 +154,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 1. Fast path: hit warm persistent FastAPI worker (~10-25ms)
+    // 1. Optional warm FastAPI worker (local or Cloud Run)
     const warm = await tryWarmFastApiWorker({
       useSample,
       csvText,
@@ -248,54 +170,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Fallback path: isolated Python subprocess if local FastAPI worker isn't running
-    let csvPath = samplePath;
-    let generateSample = false;
+    // 2. Native Pure-TypeScript Serverless Backtester (Vercel + Supabase Ready)
+    const result = await runTsBacktest({ useSample, csvText, minLeadDays, maxLeadDays });
 
-    if (useSample) {
-      generateSample = !existsSync(samplePath);
-    } else {
-      tempDir = await mkdtemp(path.join(os.tmpdir(), 'revintel-backtest-'));
-      csvPath = path.join(tempDir, 'uploaded_crm.csv');
-      await writeFile(csvPath, csvText ?? '', 'utf8');
-    }
-
-    try {
-      const result = await executeBacktesterSubprocess({
-        csvPath,
-        generateSample,
-        minLeadDays,
-        maxLeadDays,
-        persist
-      });
-
-      return NextResponse.json({
-        mode: useSample ? 'sample' : 'upload',
-        result,
-        meta: { executionMode: 'subprocess-fallback', totalLatencyMs: Date.now() - t0 }
-      });
-    } catch {
-      const result = await runTsBacktest({
-        useSample,
-        csvText,
-        minLeadDays,
-        maxLeadDays
-      });
-      return NextResponse.json({
-        mode: useSample ? 'sample' : 'upload',
-        result,
-        meta: { executionMode: 'typescript-serverless-fallback', totalLatencyMs: Date.now() - t0 }
-      });
-    }
+    return NextResponse.json({
+      mode: useSample ? 'sample' : 'upload',
+      result,
+      meta: {
+        executionMode: 'ts-serverless-native',
+        totalLatencyMs: Date.now() - t0
+      }
+    });
   } catch (error) {
     console.error('[POST /api/backtest] Error:', error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Backtest execution failed.' },
       { status: 500 }
     );
-  } finally {
-    if (tempDir) {
-      await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
-    }
   }
 }
