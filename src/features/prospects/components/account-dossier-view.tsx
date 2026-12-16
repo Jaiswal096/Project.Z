@@ -1,0 +1,533 @@
+'use client';
+
+import { useState } from 'react';
+import { WorkspaceNav } from '@/components/workspace-nav';
+import {
+  formatShortMonospaceDate,
+  formatSignalLabel,
+  VERTICAL_LABELS
+} from '@/features/audit/types';
+import type { AccountDossierResponse } from '../queries';
+import { ContactsCard } from './contacts-card';
+import { ExecutiveBriefPanel } from './executive-brief-panel';
+
+interface AccountDossierViewProps {
+  dossier: AccountDossierResponse;
+}
+
+function buildRoleOutreachDraft(
+  dossier: AccountDossierResponse,
+  role: string,
+  personName?: string | null
+): { subject: string; body: string } {
+  const { company, primaryWindow, signals } = dossier;
+  const topSignal = signals[0];
+  const triggerLine = topSignal
+    ? `${topSignal.title} (${formatShortMonospaceDate(topSignal.eventDate)})`
+    : 'your recent operational expansion';
+
+  const subject = `${company.canonicalName} — timing around ${
+    topSignal ? formatSignalLabel(topSignal.signalType) : 'upcoming rollout'
+  }`;
+
+  const firstName = personName?.trim().split(/\s+/)[0] ?? '';
+  const greeting = firstName
+    ? `Hi ${firstName},`
+    : `Hi ${role.split(' ')[0] === 'VP' || role.split(' ')[0] === 'Chief' ? 'there' : 'team'},`;
+
+  const body = [
+    greeting,
+    '',
+    `Noticed ${company.canonicalName} recently logged ${triggerLine}.`,
+    '',
+    primaryWindow
+      ? `Based on similar rollouts across ${VERTICAL_LABELS[company.vertical]}, ${primaryWindow.whyNow.charAt(0).toLowerCase()}${primaryWindow.whyNow.slice(1)}`
+      : 'Teams hitting this operational milestone usually lock down vendor architecture within the next 60–90 days.',
+    '',
+    `As ${role}, are you currently evaluating tooling to support this window—or is someone else on your team owning execution?`
+  ].join('\n');
+
+  return { subject, body };
+}
+
+export function AccountDossierView({ dossier }: AccountDossierViewProps) {
+  const { company, aliases, signals, primaryWindow, timeline, traces } = dossier;
+  const [rightTab, setRightTab] = useState<'committee' | 'trace'>('committee');
+  const [citedOnly, setCitedOnly] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
+
+  const roles = primaryWindow?.decisionMakerRoles ?? ['VP of Operations'];
+  const [selectedRole, setSelectedRole] = useState(roles[0] ?? 'VP of Operations');
+  const [selectedPersonName, setSelectedPersonName] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const citedIdSet = new Set(primaryWindow?.citedEventIds ?? []);
+  const displayedSignals = citedOnly ? signals.filter((s) => citedIdSet.has(s.id)) : signals;
+
+  const outreach = buildRoleOutreachDraft(dossier, selectedRole, selectedPersonName);
+  const location = [company.hqCity, company.hqState].filter(Boolean).join(', ');
+
+  async function copyText(key: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      // Ignore restricted clipboard errors
+    }
+  }
+
+  return (
+    <>
+      <div
+        data-surface='editorial-light'
+        className={`bg-background text-foreground min-h-screen ${briefOpen ? 'print:hidden' : ''}`}
+      >
+        <WorkspaceNav
+          breadcrumb={company.canonicalName}
+          rightSlot={
+            <div className='flex items-center gap-2 font-mono text-xs'>
+              <a
+                href={`/api/prospects/${encodeURIComponent(company.id)}`}
+                target='_blank'
+                rel='noreferrer'
+                className='border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground hidden rounded-lg border px-2.5 py-1.5 sm:inline-block'
+              >
+                JSON ↗
+              </a>
+              <button
+                type='button'
+                onClick={() => setBriefOpen(true)}
+                className='bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer rounded-lg px-3 py-1.5 transition-colors'
+              >
+                Pre-Call Brief (PDF / MD)
+              </button>
+            </div>
+          }
+        />
+
+        <main className='mx-auto max-w-7xl px-4 py-8 sm:px-6'>
+          {/* Account Header Card */}
+          <section className='border-border bg-card rounded-2xl border p-6'>
+            <div className='flex flex-col justify-between gap-4 lg:flex-row lg:items-start'>
+              <div>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <span className='border-border bg-background text-secondary-foreground rounded border px-2 py-0.5 font-mono text-[10px] tracking-wider uppercase'>
+                    {VERTICAL_LABELS[company.vertical]}
+                  </span>
+                  {company.ueiOrEin && (
+                    <span className='border-border bg-card text-muted-foreground rounded border px-2 py-0.5 font-mono text-[10px]'>
+                      UEI: {company.ueiOrEin}
+                    </span>
+                  )}
+                  <span className='text-muted-foreground/75 font-mono text-[11px]'>
+                    ID: {company.id}
+                  </span>
+                </div>
+
+                <h1 className='text-foreground mt-2.5 text-2xl font-semibold tracking-tight sm:text-3xl'>
+                  {company.canonicalName}
+                </h1>
+
+                <div className='text-muted-foreground mt-1.5 flex flex-wrap items-center gap-3 font-mono text-xs'>
+                  {company.domain && (
+                    <a
+                      href={`https://${company.domain}`}
+                      target='_blank'
+                      rel='noreferrer'
+                      className='text-foreground hover:underline'
+                    >
+                      {company.domain} ↗
+                    </a>
+                  )}
+                  {location && <span>{location}</span>}
+                  <span>
+                    {signals.length} verified record{signals.length === 1 ? '' : 's'}
+                  </span>
+                  <span>
+                    {aliases.length} resolved alias{aliases.length === 1 ? '' : 'es'}
+                  </span>
+                </div>
+              </div>
+
+              {primaryWindow && (
+                <div className='border-border bg-background flex shrink-0 items-center gap-4 rounded-xl border px-4 py-3'>
+                  <div>
+                    <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                      Confidence
+                    </p>
+                    <p className='text-foreground font-mono text-2xl font-semibold'>
+                      {Math.round(primaryWindow.confidenceScore * 100)}%
+                    </p>
+                  </div>
+                  <div className='bg-border h-9 w-px' />
+                  <div>
+                    <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                      Status
+                    </p>
+                    <p className='text-signal-active mt-0.5 flex items-center gap-1.5 font-mono text-xs font-semibold uppercase'>
+                      <span className='bg-signal-active h-2 w-2 rounded-full' />
+                      {primaryWindow.status}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Clean-Style Buying-Window Countdown Bar */}
+            {primaryWindow && timeline && (
+              <div className='border-border bg-background mt-6 rounded-xl border p-4'>
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <span className='text-foreground font-mono text-xs font-semibold'>
+                    Contact Window ·{' '}
+                    {timeline.daysRemaining > 0
+                      ? `${timeline.daysRemaining} days left`
+                      : 'Window elapsed'}
+                  </span>
+                  <span className='text-muted-foreground font-mono text-[11px]'>
+                    {timeline.progressPct}% through {timeline.totalDays}-day budget cycle
+                  </span>
+                </div>
+
+                <div className='bg-secondary mt-3 h-2 w-full overflow-hidden rounded-full'>
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      timeline.isUrgent ? 'bg-signal-warn' : 'bg-primary'
+                    }`}
+                    style={{ width: `${Math.max(4, timeline.progressPct)}%` }}
+                  />
+                </div>
+
+                <div className='text-muted-foreground mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]'>
+                  <span>
+                    Trigger opened:{' '}
+                    <strong className='text-foreground'>
+                      {formatShortMonospaceDate(primaryWindow.windowOpenDate)}
+                    </strong>
+                  </span>
+                  <span>Today ({timeline.elapsedDays}d elapsed)</span>
+                  <span>
+                    Window closes:{' '}
+                    <strong className='text-foreground'>
+                      {formatShortMonospaceDate(primaryWindow.windowCloseDate)}
+                    </strong>
+                  </span>
+                </div>
+
+                <p className='border-border/80 text-foreground/90 mt-3 border-t pt-3 text-sm leading-relaxed'>
+                  <span className='text-muted-foreground font-mono text-[11px] font-semibold tracking-wider uppercase'>
+                    Why Now:{' '}
+                  </span>
+                  {primaryWindow.whyNow}
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Two-Column Core Dossier Layout */}
+          <div className='mt-6 grid gap-6 lg:grid-cols-12'>
+            {/* Left 7 Columns: Chronological Evidence Timeline + Entity Resolution Aliases */}
+            <div className='space-y-6 lg:col-span-7'>
+              <section className='border-border bg-card rounded-2xl border p-6'>
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <div>
+                    <h2 className='text-foreground text-base font-semibold tracking-tight'>
+                      Chronological Evidence Timeline
+                    </h2>
+                    <p className='text-muted-foreground mt-0.5 text-xs'>
+                      Every record is immutable and linked to its authoritative external registry.
+                    </p>
+                  </div>
+
+                  <label className='text-muted-foreground inline-flex cursor-pointer items-center gap-2 font-mono text-[11px]'>
+                    <input
+                      type='checkbox'
+                      checked={citedOnly}
+                      onChange={(e) => setCitedOnly(e.target.checked)}
+                      className='border-input rounded'
+                    />
+                    Cited in window only ({dossier.citedSignalCount})
+                  </label>
+                </div>
+
+                <ol className='border-border relative mt-6 space-y-5 border-l pl-5'>
+                  {displayedSignals.map((sig) => {
+                    const isCited = citedIdSet.has(sig.id);
+                    return (
+                      <li
+                        key={sig.id}
+                        className='border-border bg-background relative rounded-xl border p-4'
+                      >
+                        <span
+                          className={`border-card absolute top-5 -left-[27px] h-3 w-3 rounded-full border-2 ${
+                            isCited ? 'bg-primary' : 'bg-muted-foreground/50'
+                          }`}
+                        />
+
+                        <div className='flex flex-wrap items-center justify-between gap-2'>
+                          <div className='flex flex-wrap items-center gap-2'>
+                            <span className='border-border bg-card text-foreground/90 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold'>
+                              {formatShortMonospaceDate(sig.eventDate)}
+                            </span>
+                            <span className='text-muted-foreground font-mono text-[11px] tracking-wide uppercase'>
+                              {formatSignalLabel(sig.signalType)}
+                            </span>
+                            {isCited && (
+                              <span className='bg-signal-active-soft text-signal-active rounded px-1.5 py-0.5 font-mono text-[10px] font-medium'>
+                                CITED
+                              </span>
+                            )}
+                          </div>
+
+                          <span className='text-muted-foreground/75 font-mono text-[10px]'>
+                            {sig.id}
+                          </span>
+                        </div>
+
+                        <h3 className='text-foreground mt-2 text-sm font-semibold'>{sig.title}</h3>
+                        <p className='text-secondary-foreground mt-1.5 text-xs leading-relaxed'>
+                          {sig.summary}
+                        </p>
+
+                        <div className='border-border/70 mt-3 flex items-center justify-between border-t pt-2.5'>
+                          <a
+                            href={sig.sourceUrl}
+                            target='_blank'
+                            rel='noreferrer'
+                            className='text-foreground truncate font-mono text-[11px] font-medium hover:underline'
+                          >
+                            Verify primary record ↗
+                          </a>
+                          <span className='text-muted-foreground/75 font-mono text-[10px]'>
+                            Ingested {sig.ingestedAt.slice(0, 10)}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+
+              {/* Resolved Aliases (Entity Resolution Transparency) */}
+              {aliases.length > 0 && (
+                <section className='border-border bg-card rounded-2xl border p-5'>
+                  <h2 className='text-foreground text-sm font-semibold tracking-tight'>
+                    Entity Resolution Graph ({aliases.length} Alias
+                    {aliases.length === 1 ? '' : 'es'})
+                  </h2>
+                  <p className='text-muted-foreground mt-0.5 text-xs'>
+                    Raw legal names and facility records consolidated under this canonical entity.
+                  </p>
+
+                  <div className='divide-border/70 border-border mt-3.5 divide-y rounded-xl border'>
+                    {aliases.map((alias) => (
+                      <div
+                        key={alias.id}
+                        className='flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs'
+                      >
+                        <div>
+                          <span className='text-foreground font-medium'>{alias.rawName}</span>
+                          {alias.rawAddress && (
+                            <span className='text-muted-foreground ml-2 font-mono text-[11px]'>
+                              · {alias.rawAddress}
+                            </span>
+                          )}
+                        </div>
+                        <div className='text-muted-foreground flex items-center gap-2 font-mono text-[11px]'>
+                          <span>{alias.sourceSystem}</span>
+                          <span className='bg-secondary text-foreground rounded px-1.5 py-0.5'>
+                            {Math.round(alias.matchConfidence * 100)}%
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+
+            {/* Right 5 Columns: Buying Committee vs. Reasoning Trace Audit Tab */}
+            <aside className='lg:col-span-5'>
+              <div className='border-border bg-card sticky top-20 rounded-2xl border p-5'>
+                {/* Tab Switcher */}
+                <div className='border-border bg-background grid grid-cols-2 rounded-xl border p-1 font-mono text-xs'>
+                  <button
+                    type='button'
+                    onClick={() => setRightTab('committee')}
+                    className={`cursor-pointer rounded-lg py-2 font-medium transition-colors ${
+                      rightTab === 'committee'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Buying Committee
+                  </button>
+                  <button
+                    type='button'
+                    onClick={() => setRightTab('trace')}
+                    className={`cursor-pointer rounded-lg py-2 font-medium transition-colors ${
+                      rightTab === 'trace'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Reasoning Trace ({traces.length})
+                  </button>
+                </div>
+
+                {rightTab === 'committee' ? (
+                  <div className='mt-5 space-y-4'>
+                    <div>
+                      <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                        Multi-Thread Decision Makers
+                      </p>
+                      <div className='mt-2 flex flex-wrap gap-1.5'>
+                        {roles.map((role) => (
+                          <button
+                            key={role}
+                            type='button'
+                            onClick={() => {
+                              setSelectedRole(role);
+                              setSelectedPersonName(null);
+                            }}
+                            className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                              selectedRole === role
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border bg-background text-foreground/90 hover:border-foreground/40'
+                            }`}
+                          >
+                            {role}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <ContactsCard
+                      companyId={company.id}
+                      onSelectContact={(role, personName) => {
+                        setSelectedRole(role);
+                        setSelectedPersonName(personName ?? null);
+                      }}
+                    />
+
+                    {/* Evidence-Backed Outreach Draft */}
+                    <div className='border-border bg-background rounded-xl border p-4'>
+                      <div className='flex items-center justify-between gap-2'>
+                        <span className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                          Drafted for {selectedPersonName ? `${selectedPersonName} · ` : ''}
+                          {selectedRole}
+                        </span>
+                        <button
+                          type='button'
+                          onClick={() =>
+                            void copyText(
+                              'draft',
+                              `Subject: ${outreach.subject}\n\n${outreach.body}`
+                            )
+                          }
+                          className='border-border bg-card text-secondary-foreground hover:border-primary cursor-pointer rounded border px-2 py-0.5 font-mono text-[10px]'
+                        >
+                          {copiedKey === 'draft' ? 'Copied' : 'Copy Draft'}
+                        </button>
+                      </div>
+
+                      <p className='text-foreground mt-2.5 font-mono text-xs font-semibold'>
+                        Subject: {outreach.subject}
+                      </p>
+                      <pre className='text-secondary-foreground mt-2 font-sans text-xs leading-relaxed whitespace-pre-wrap'>
+                        {outreach.body}
+                      </pre>
+                    </div>
+
+                    {/* FastMCP Agent Callout */}
+                    <div className='border-border bg-card rounded-xl border p-3.5'>
+                      <div className='flex items-center justify-between'>
+                        <span className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                          MCP Tool Query
+                        </span>
+                        <button
+                          type='button'
+                          onClick={() =>
+                            void copyText('mcp', `get_account_dossier(company_id="${company.id}")`)
+                          }
+                          className='text-muted-foreground hover:text-foreground cursor-pointer font-mono text-[10px]'
+                        >
+                          {copiedKey === 'mcp' ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <code className='bg-primary text-primary-foreground mt-1.5 block overflow-x-auto rounded px-2.5 py-2 font-mono text-[11px]'>
+                        get_account_dossier(company_id=&quot;{company.id}&quot;)
+                      </code>
+                    </div>
+                  </div>
+                ) : (
+                  <div className='mt-5 space-y-4'>
+                    <p className='text-muted-foreground text-xs leading-relaxed'>
+                      Full enterprise audit log proving zero hallucinated dates or records. Every
+                      prediction stores its model version, exact input IDs, and deterministic or LLM
+                      reasoning chain.
+                    </p>
+
+                    {traces.length > 0 ? (
+                      traces.map((trace) => (
+                        <div
+                          key={trace.id}
+                          className='border-border bg-background rounded-xl border p-4'
+                        >
+                          <div className='flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]'>
+                            <span className='bg-primary text-primary-foreground rounded px-2 py-0.5'>
+                              {trace.modelVersion}
+                            </span>
+                            <span className='text-muted-foreground'>
+                              {trace.tokenCount} tokens · {trace.createdAt}
+                            </span>
+                          </div>
+
+                          <div className='mt-3'>
+                            <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                              Cited Input Event IDs ({trace.inputEventIds.length})
+                            </p>
+                            <div className='mt-1.5 flex flex-wrap gap-1'>
+                              {trace.inputEventIds.map((eid) => (
+                                <span
+                                  key={eid}
+                                  className='border-border bg-card text-secondary-foreground rounded border px-1.5 py-0.5 font-mono text-[10px]'
+                                >
+                                  {eid}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className='mt-3'>
+                            <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                              Step-by-Step Synthesis Logic
+                            </p>
+                            <pre className='border-border bg-card text-foreground/90 mt-1.5 rounded-lg border p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap'>
+                              {trace.stepByStepLogic}
+                            </pre>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className='border-border bg-background text-muted-foreground rounded-xl border p-4 text-xs'>
+                        No reasoning traces recorded for this account yet.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </aside>
+          </div>
+        </main>
+      </div>
+
+      <ExecutiveBriefPanel
+        companyId={company.id}
+        companyName={company.canonicalName}
+        open={briefOpen}
+        onClose={() => setBriefOpen(false)}
+      />
+    </>
+  );
+}

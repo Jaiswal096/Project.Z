@@ -1,38 +1,71 @@
-import { auth } from '@clerk/nextjs/server';
-import Link from 'next/link';
-import type { SearchParams } from 'nuqs/server';
-import { Icons } from '@/components/icons';
-import PageContainer from '@/components/layout/page-container';
-import { buttonVariants } from '@/components/ui/button';
-import ProspectListingPage from '@/features/prospects/components/prospect-listing';
-import { searchParamsCache } from '@/lib/searchparams';
-import { cn } from '@/lib/utils';
+import { getRepository } from '@/lib/db/repository';
+import type { Vertical, WindowStatus } from '@/lib/db/types';
+import { ProspectsTable } from '@/features/prospects/components/prospects-table';
+import type { ProspectsFilterState } from '@/features/prospects/queries';
 
-export const metadata = {
-  title: 'Dashboard: Prospects'
-};
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
-type PageProps = {
-  searchParams: Promise<SearchParams>;
-};
+const VALID_VERTICALS = new Set<Vertical>(['healthcare', 'tech_infra', 'public_infra']);
+const VALID_STATUSES = new Set<WindowStatus>(['open', 'closing', 'closed']);
 
-export default async function ProspectsPage(props: PageProps) {
-  await auth.protect();
+type SearchParamsInput = Promise<Record<string, string | string[] | undefined>>;
 
-  const searchParams = await props.searchParams;
-  searchParamsCache.parse(searchParams);
+function pickOne(val: string | string[] | undefined): string {
+  return Array.isArray(val) ? (val[0] ?? '') : (val ?? '');
+}
+
+export default async function ProspectsPage({ searchParams }: { searchParams: SearchParamsInput }) {
+  const sp = await searchParams;
+
+  const rawVert = pickOne(sp.vertical).trim().toLowerCase();
+  const vertical: Vertical | 'all' = VALID_VERTICALS.has(rawVert as Vertical)
+    ? (rawVert as Vertical)
+    : 'all';
+
+  const rawStatus = pickOne(sp.status).trim().toLowerCase();
+  const status: WindowStatus | 'all' = VALID_STATUSES.has(rawStatus as WindowStatus)
+    ? (rawStatus as WindowStatus)
+    : 'all';
+
+  const parsedConf = Number.parseFloat(pickOne(sp.minConfidence));
+  const minConfidence = Number.isFinite(parsedConf) && parsedConf > 0 ? Math.min(1, parsedConf) : 0;
+
+  const parsedPage = Number.parseInt(pickOne(sp.page), 10);
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const search = pickOne(sp.search).trim();
+  const pageSize = 25;
+
+  const initialFilters: ProspectsFilterState = {
+    vertical,
+    status,
+    minConfidence,
+    search,
+    page,
+    pageSize
+  };
+
+  const repo = getRepository();
+  const [feed, stats] = await Promise.all([
+    repo.listProspects({
+      vertical: vertical === 'all' ? undefined : vertical,
+      status: status === 'all' ? undefined : status,
+      minConfidence: minConfidence > 0 ? minConfidence : undefined,
+      search: search || undefined,
+      page,
+      pageSize
+    }),
+    repo.getVerticalStats()
+  ]);
 
   return (
-    <PageContainer
-      pageTitle='Prospects'
-      pageDescription='Public-record buying windows, chronological filings, and account dossiers.'
-      pageHeaderAction={
-        <Link href='/' className={cn(buttonVariants({ variant: 'outline' }), 'text-xs md:text-sm')}>
-          <Icons.globe className='mr-2 size-4' /> Run Live URL Audit
-        </Link>
-      }
-    >
-      <ProspectListingPage />
-    </PageContainer>
+    <ProspectsTable
+      initialFilters={initialFilters}
+      initialData={{
+        ...feed,
+        totalPages: Math.max(1, Math.ceil(feed.total / feed.pageSize)),
+        stats
+      }}
+    />
   );
 }

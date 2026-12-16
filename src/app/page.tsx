@@ -67,15 +67,21 @@ export default async function LandingPage() {
             </span>
           </Link>
 
-          <nav className='text-muted-foreground flex items-center gap-5 text-xs font-medium'>
+          <nav className='text-muted-foreground flex items-center gap-3.5 text-xs font-medium sm:gap-5'>
             <a href='#live-windows' className='hover:text-foreground hidden sm:inline'>
               Live Windows
             </a>
             <a href='#verticals' className='hover:text-foreground hidden sm:inline'>
               Verticals
             </a>
+            <Link href='/dashboard/watchers' className='hover:text-foreground'>
+              BYOS Watchers
+            </Link>
             <Link href='/dashboard/backtest' className='hover:text-foreground'>
               CRM Backtester
+            </Link>
+            <Link href='/dashboard/integrations' className='hover:text-foreground hidden md:inline'>
+              Slack &amp; MCP
             </Link>
             <Link
               href='/dashboard/prospects'
@@ -152,9 +158,7 @@ export default async function LandingPage() {
               <p className='text-muted-foreground font-mono text-[11px] tracking-wider uppercase'>
                 Agent Distribution
               </p>
-              <p className='text-foreground mt-1 font-mono text-2xl font-semibold'>
-                MCP + API
-              </p>
+              <p className='text-foreground mt-1 font-mono text-2xl font-semibold'>MCP + API</p>
               <p className='text-muted-foreground mt-0.5 text-xs'>
                 FastMCP server &amp; CRM lift backtester
               </p>
@@ -313,9 +317,7 @@ export default async function LandingPage() {
       {/* Editorial Footer */}
       <footer className='border-border bg-card border-t'>
         <div className='text-muted-foreground mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs sm:flex-row sm:px-6'>
-          <p className='font-mono'>
-            SignalLedger · Local-first SQLite repository (Supabase-ready)
-          </p>
+          <p className='font-mono'>SignalLedger · Local-first SQLite repository (Supabase-ready)</p>
           <div className='flex items-center gap-5 font-mono'>
             <Link href='/dashboard/prospects' className='hover:text-foreground'>
               Prospects
@@ -323,7 +325,11 @@ export default async function LandingPage() {
             <Link href='/dashboard/backtest' className='hover:text-foreground'>
               Backtester
             </Link>
-            <Link href='/api/prospects?pageSize=5' prefetch={false} className='hover:text-foreground'>
+            <Link
+              href='/api/prospects?pageSize=5'
+              prefetch={false}
+              className='hover:text-foreground'
+            >
               JSON API
             </Link>
           </div>

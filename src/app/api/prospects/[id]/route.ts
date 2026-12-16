@@ -29,10 +29,7 @@ function computeWindowTimeline(openDateIso: string, closeDateIso: string) {
   };
 }
 
-export async function GET(
-  _request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await context.params;
     const companyId = decodeURIComponent(id ?? '').trim();
@@ -65,9 +62,6 @@ export async function GET(
     });
   } catch (error) {
     console.error('[GET /api/prospects/[id]] Error:', error);
-    return NextResponse.json(
-      { error: 'Failed to load account dossier.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to load account dossier.' }, { status: 500 });
   }
 }

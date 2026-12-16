@@ -4,26 +4,65 @@ import type { NextFetchEvent, NextRequest } from 'next/server';
 
 const clerkHandler = clerkMiddleware();
 
-// Each /dashboard page and API route checks auth itself (`auth.protect()` / `auth()`).
-// clerkMiddleware() attaches the auth context when Clerk keys are configured or in
-// development keyless mode, while allowing public / and /api/audit routes to start cleanly.
+const PUBLIC_PATHS = [
+  '/',
+  '/api/audit',
+  '/api/prospects',
+  '/api/backtest',
+  '/api/alerts',
+  '/api/watchers'
+];
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some((prefix) =>
+    prefix === '/' ? pathname === '/' : pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+// Next.js 16 uses src/proxy.ts instead of src/middleware.ts.
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  const { pathname } = request.nextUrl;
   const hasClerkKeys = Boolean(
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
   );
-  const isPublicLandingRoute =
-    request.nextUrl.pathname === '/' || request.nextUrl.pathname === '/api/audit';
 
+  // 1. Local Development & Investor Demo Auth Bypass
   if (
     !hasClerkKeys &&
-    (process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === 'true' ||
-      (process.env.NODE_ENV !== 'development' && isPublicLandingRoute))
+    process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === 'true' &&
+    process.env.NODE_ENV !== 'production'
   ) {
+    const response = NextResponse.next();
+    response.headers.set('x-auth-mode', 'local-dev-bypass');
+    return response;
+  }
+
+  // 2. Always allow public PLG audit landing page & public API routes
+  if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 
-  return clerkHandler(request, event);
+  // 3. Clerk Auth Context when Clerk keys are configured
+  if (hasClerkKeys) {
+    return clerkHandler(request, event);
+  }
+
+  // 4. Production Auth Gate Hook (Phase 10: wire @supabase/ssr getUser() session check here)
+  const hasSessionCookie =
+    request.cookies.has('sb-access-token') ||
+    request.cookies
+      .getAll()
+      .some((c) => c.name.startsWith('sb-') && c.name.endsWith('-auth-token'));
+
+  if (!hasSessionCookie && pathname.startsWith('/dashboard')) {
+    const loginUrl = new URL('/', request.url);
+    loginUrl.searchParams.set('authRequired', 'true');
+    return NextResponse.redirect(loginUrl);
+  }
+
+  return NextResponse.next();
 }
+
 export const config = {
   matcher: [
     // Skip Next.js internals and all static files, unless found in search params

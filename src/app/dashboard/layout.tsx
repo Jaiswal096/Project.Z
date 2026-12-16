@@ -19,6 +19,13 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const hasClerkKeys = Boolean(
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
+  );
+  if (!hasClerkKeys && process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === 'true') {
+    return <>{children}</>;
+  }
+
   // Defense in depth: every /dashboard page also calls auth.protect() itself,
   // because layouts don't always re-render when pages do (Clerk guidance).
   await auth.protect();

@@ -1,42 +1,58 @@
-import { Suspense } from 'react';
-import { auth } from '@clerk/nextjs/server';
-import { HydrationBoundary, dehydrate, noop } from '@tanstack/react-query';
 import { notFound } from 'next/navigation';
-import PageContainer from '@/components/layout/page-container';
-import { getProspectById } from '@/features/prospects/api/data';
-import { prospectQueries } from '@/features/prospects/api/queries';
-import { ProspectDossier } from '@/features/prospects/components/prospect-dossier';
-import { getQueryClient } from '@/lib/query-client';
+import { getRepository } from '@/lib/db/repository';
+import { AccountDossierView } from '@/features/prospects/components/account-dossier-view';
 
-export const metadata = {
-  title: 'Dashboard: Account Dossier'
-};
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
-type PageProps = {
-  params: Promise<{ id: string }>;
-};
+const MS_PER_DAY = 86_400_000;
 
-export default async function ProspectDossierPage(props: PageProps) {
-  await auth.protect();
+function computeTimeline(openDateIso: string, closeDateIso: string) {
+  const openMs = Date.parse(`${openDateIso.slice(0, 10)}T00:00:00Z`);
+  const closeMs = Date.parse(`${closeDateIso.slice(0, 10)}T00:00:00Z`);
+  const nowMs = Date.now();
 
-  const { id } = await props.params;
-  const numericId = Number(id);
-  if (!Number.isFinite(numericId)) {
-    notFound();
+  if (!Number.isFinite(openMs) || !Number.isFinite(closeMs) || closeMs <= openMs) {
+    return { totalDays: 0, elapsedDays: 0, daysRemaining: 0, progressPct: 0, isUrgent: false };
   }
 
-  const queryClient = getQueryClient();
-  void queryClient
-    .query({ ...prospectQueries.detail(numericId), queryFn: () => getProspectById(numericId) })
-    .catch(noop);
+  const totalDays = Math.max(1, Math.round((closeMs - openMs) / MS_PER_DAY));
+  const elapsedDays = Math.max(0, Math.round((nowMs - openMs) / MS_PER_DAY));
+  const daysRemaining = Math.max(0, Math.ceil((closeMs - nowMs) / MS_PER_DAY));
+  const progressPct = Math.min(100, Math.max(0, Math.round((elapsedDays / totalDays) * 100)));
+
+  return {
+    totalDays,
+    elapsedDays,
+    daysRemaining,
+    progressPct,
+    isUrgent: daysRemaining > 0 && daysRemaining <= 30
+  };
+}
+
+export default async function AccountDossierPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const companyId = decodeURIComponent(id ?? '').trim();
+  if (!companyId) notFound();
+
+  const repo = getRepository();
+  const dossier = await repo.getAccountDossier(companyId);
+  if (!dossier) notFound();
+
+  const primaryWindow = dossier.windows[0] ?? null;
+  const citedSet = new Set(primaryWindow?.citedEventIds ?? []);
+  const timeline = primaryWindow
+    ? computeTimeline(primaryWindow.windowOpenDate, primaryWindow.windowCloseDate)
+    : null;
 
   return (
-    <PageContainer>
-      <HydrationBoundary state={dehydrate(queryClient)}>
-        <Suspense fallback={<div className='bg-muted h-96 w-full animate-pulse rounded-xl' />}>
-          <ProspectDossier prospectId={numericId} />
-        </Suspense>
-      </HydrationBoundary>
-    </PageContainer>
+    <AccountDossierView
+      dossier={{
+        ...dossier,
+        primaryWindow,
+        timeline,
+        citedSignalCount: dossier.signals.filter((s) => citedSet.has(s.id)).length
+      }}
+    />
   );
 }
