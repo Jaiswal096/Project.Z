@@ -8,6 +8,7 @@ import { auth } from '@clerk/nextjs/server';
 import type { Metadata } from 'next';
 import type { CSSProperties } from 'react';
 import { cookies } from 'next/headers';
+import { getAuthMode } from '@/lib/auth-mode';
 
 export const metadata: Metadata = {
   title: 'Next Shadcn Dashboard Starter',
@@ -19,14 +20,7 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const hasClerkKeys = Boolean(
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
-  );
-  if (
-    !hasClerkKeys &&
-    process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === 'true' &&
-    process.env.NODE_ENV !== 'production'
-  ) {
+  if (getAuthMode().allowUnauthenticatedDashboard) {
     return <>{children}</>;
   }
 

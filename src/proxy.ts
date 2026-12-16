@@ -1,6 +1,7 @@
 import { clerkMiddleware } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 import type { NextFetchEvent, NextRequest } from 'next/server';
+import { getAuthMode } from '@/lib/auth-mode';
 
 const clerkHandler = clerkMiddleware();
 
@@ -23,28 +24,29 @@ function isPublicPath(pathname: string): boolean {
 // Next.js 16 uses src/proxy.ts instead of src/middleware.ts.
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl;
-  const hasClerkKeys = Boolean(
-    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
-  );
+  const authMode = getAuthMode();
 
-  // 1. Local Development Auth Bypass (strictly disabled in production)
-  if (
-    !hasClerkKeys &&
-    process.env.NEXT_PUBLIC_DEV_BYPASS_AUTH === 'true' &&
-    process.env.NODE_ENV !== 'production'
-  ) {
+  // 1. Local Development Auth Bypass (strictly disabled when NODE_ENV === 'production')
+  if (authMode.isLocalDevBypass) {
     const response = NextResponse.next();
     response.headers.set('x-auth-mode', 'local-dev-bypass');
     return response;
   }
 
-  // 2. Always allow public PLG audit landing page & public API routes
+  // 2. Live Investor / YC Showcase Mode on Vercel (explicit server env DEMO_SHOWCASE_MODE=true)
+  if (authMode.isShowcaseDemo) {
+    const response = NextResponse.next();
+    response.headers.set('x-auth-mode', 'demo-showcase');
+    return response;
+  }
+
+  // 3. Always allow public PLG audit landing page, health check, & public API routes
   if (isPublicPath(pathname)) {
     return NextResponse.next();
   }
 
-  // 3. Clerk Auth Context when Clerk keys are configured
-  if (hasClerkKeys) {
+  // 4. Clerk Auth Context when Clerk keys are configured
+  if (authMode.hasClerkKeys) {
     return clerkHandler(request, event);
   }
 
