@@ -6,6 +6,7 @@ import {
   Geist_Mono,
   Google_Sans_Flex,
   Instrument_Sans,
+  Instrument_Serif,
   Inter,
   JetBrains_Mono,
   Merriweather,
@@ -23,6 +24,18 @@ import { cn } from '@/lib/utils';
 const fontSans = Geist({
   subsets: ['latin'],
   variable: '--font-sans'
+});
+
+const fontGeistSans = Geist({
+  subsets: ['latin'],
+  variable: '--font-geist-sans'
+});
+
+const fontInstrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: '400',
+  style: ['normal', 'italic'],
+  variable: '--font-instrument-serif'
 });
 
 const fontMono = Geist_Mono({
@@ -111,6 +124,8 @@ const fontNewsreader = Newsreader({
 
 export const fontVariables = cn(
   fontSans.variable,
+  fontGeistSans.variable,
+  fontInstrumentSerif.variable,
   fontMono.variable,
   fontGoogleSansFlex.variable,
   fontSourceCodePro.variable,

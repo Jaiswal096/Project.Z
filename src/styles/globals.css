@@ -712,8 +712,8 @@
   --signal-info-soft: oklch(0.955 0.028 245);
   --signal-warn: oklch(0.58 0.13 70);
   --signal-warn-soft: oklch(0.96 0.032 75);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-geist-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   font-family: var(--font-sans);
 }
@@ -724,4 +724,69 @@
     transparent 1px
   );
   background-size: 16px 16px;
+}
+
+@utility glass-panel {
+  background-color: rgb(255 255 255 / 0.72);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 0 0 1px rgb(12 10 9 / 0.06),
+    0 12px 32px -12px rgb(28 25 23 / 0.08);
+}
+
+@utility glass-card {
+  background-color: rgb(255 255 255 / 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgb(231 229 228 / 0.75);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    0 4px 20px -6px rgb(28 25 23 / 0.05);
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    background-color: rgb(255 255 255 / 0.95);
+    border-color: rgb(214 211 209 / 0.9);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 1),
+      0 14px 30px -10px rgb(28 25 23 / 0.1);
+  }
+}
+
+@utility bg-editorial-grid {
+  background-image:
+    radial-gradient(circle, rgb(28 25 23 / 0.11) 1px, transparent 1px),
+    linear-gradient(to right, rgb(28 25 23 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(28 25 23 / 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 45%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, #000 45%, transparent 100%);
+}
+
+@utility bg-hero-bloom-warm {
+  background: radial-gradient(
+    circle at center,
+    rgb(251 191 36 / 0.16) 0%,
+    rgb(214 211 209 / 0.12) 45%,
+    transparent 72%
+  );
+  transform: translateZ(0);
+}
+
+@utility bg-hero-bloom-emerald {
+  background: radial-gradient(
+    circle at center,
+    rgb(16 185 129 / 0.13) 0%,
+    rgb(167 243 208 / 0.08) 45%,
+    transparent 72%
+  );
+  transform: translateZ(0);
 }

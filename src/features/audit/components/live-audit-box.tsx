@@ -1,10 +1,19 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
+import { toast } from 'sonner';
+import { BorderBeam } from '@/components/ui/border-beam';
 import type { AuditResponse } from '../types';
 import { VERTICAL_LABELS } from '../types';
 import { SignalAccountCard } from './signal-account-card';
+
+const SCAN_STEPS = [
+  '1. Reading seller positioning',
+  '2. Extracting ICP & buyer triggers',
+  '3. Ranking live public-record windows'
+] as const;
 
 const PRESET_DOMAINS = [
   { label: 'datadoghq.com', tag: 'Tech Infra' },
@@ -18,6 +27,17 @@ export function LiveAuditBox() {
   const [error, setError] = useState<string | null>(null);
   const [audit, setAudit] = useState<AuditResponse | null>(null);
   const [copiedAngle, setCopiedAngle] = useState(false);
+  const [scanStep, setScanStep] = useState(0);
+
+  useEffect(() => {
+    if (!loading) return;
+
+    const timer = window.setInterval(() => {
+      setScanStep((prev) => (prev < SCAN_STEPS.length - 1 ? prev + 1 : prev));
+    }, 900);
+
+    return () => window.clearInterval(timer);
+  }, [loading]);
 
   async function runAudit(targetUrl: string) {
     const trimmed = targetUrl.trim();
@@ -27,6 +47,7 @@ export function LiveAuditBox() {
     }
 
     setUrlInput(trimmed);
+    setScanStep(0);
     setLoading(true);
     setError(null);
     setCopiedAngle(false);
@@ -62,17 +83,30 @@ export function LiveAuditBox() {
     try {
       await navigator.clipboard.writeText(audit.icp.outreachAngle);
       setCopiedAngle(true);
+      toast.success('Outreach angle copied to clipboard', {
+        description: `${audit.icp.sellerName} positioning angle ready to paste.`
+      });
       setTimeout(() => setCopiedAngle(false), 2000);
     } catch {
-      // Ignore clipboard failures in restricted contexts
+      toast.error('Clipboard access denied');
     }
   }
 
   return (
     <div className='mx-auto mt-9 w-full max-w-4xl'>
       {/* Main Input Container */}
-      <div className='border-border bg-card rounded-2xl border p-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]'>
-        <form onSubmit={handleSubmit} className='flex flex-col gap-2 sm:flex-row sm:items-center'>
+      <div className='glass-panel relative overflow-hidden rounded-2xl p-2'>
+        <BorderBeam
+          size={loading ? 130 : 90}
+          duration={loading ? 2.4 : 8}
+          borderWidth={1.5}
+          colorFrom='oklch(0.47 0.14 155 / 0.85)'
+          colorTo='oklch(0.58 0.13 70 / 0.6)'
+        />
+        <form
+          onSubmit={handleSubmit}
+          className='relative flex flex-col gap-2 sm:flex-row sm:items-center'
+        >
           <div className='flex flex-1 items-center gap-2.5 px-3 py-1.5'>
             <span className='text-muted-foreground/75 font-mono text-xs select-none'>https://</span>
             <input
@@ -115,8 +149,7 @@ export function LiveAuditBox() {
               onClick={() => void runAudit(preset.label)}
               className='border-border bg-card text-secondary-foreground hover:border-foreground/40 hover:text-foreground cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors disabled:opacity-50'
             >
-              {preset.label}{' '}
-              <span className='text-muted-foreground/75'>({preset.tag})</span>
+              {preset.label} <span className='text-muted-foreground/75'>({preset.tag})</span>
             </button>
           ))}
         </div>
@@ -133,141 +166,195 @@ export function LiveAuditBox() {
         </div>
       )}
 
-      {/* Loading Skeleton Strip */}
-      {loading && (
-        <div className='border-border bg-card mt-6 rounded-2xl border p-5'>
-          <div className='text-muted-foreground flex flex-wrap items-center gap-3 font-mono text-xs'>
-            <span className='bg-signal-active inline-flex h-2 w-2 animate-pulse rounded-full' />
-            <span>1. Reading seller positioning</span>
-            <span className='text-muted-foreground/50'>→</span>
-            <span>2. Extracting ICP &amp; buyer triggers</span>
-            <span className='text-muted-foreground/50'>→</span>
-            <span>3. Ranking live public-record windows</span>
-          </div>
-          <div className='mt-4 grid gap-4 md:grid-cols-3'>
-            {[0, 1, 2].map((idx) => (
-              <div
-                key={idx}
-                className='border-border bg-muted h-56 animate-pulse rounded-xl border'
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Live Audit Results */}
-      {!loading && audit && (
-        <div className='mt-6 space-y-4 text-left'>
-          {/* Inferred Seller ICP Banner */}
-          <div className='border-border bg-card rounded-2xl border p-5'>
-            <div className='flex flex-wrap items-start justify-between gap-4'>
-              <div className='max-w-2xl'>
-                <div className='flex flex-wrap items-center gap-2'>
-                  <span className='border-signal-active/30 bg-signal-active-soft text-signal-active inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium'>
-                    <span className='bg-signal-active h-1.5 w-1.5 rounded-full' />
-                    Audit complete in {(audit.meta.latencyMs / 1000).toFixed(2)}s
-                  </span>
-                  <span className='text-muted-foreground/75 font-mono text-[11px]'>
-                    engine: {audit.meta.extractionMode}
-                  </span>
-                </div>
-
-                <h2 className='text-foreground mt-2.5 text-lg font-semibold tracking-tight'>
-                  {audit.icp.sellerName}{' '}
-                  <span className='text-muted-foreground font-normal'>
-                    — matched against live public records
-                  </span>
-                </h2>
-                <p className='text-muted-foreground mt-1 text-sm leading-relaxed'>
-                  {audit.icp.whatTheySell}
-                </p>
+      {/* Animated Scanning Status + Skeleton Strip */}
+      <AnimatePresence mode='wait'>
+        {loading && (
+          <motion.div
+            key='audit-scanning'
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className='glass-panel mt-6 rounded-2xl p-5'
+          >
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <div className='text-muted-foreground flex flex-wrap items-center gap-3 font-mono text-xs'>
+                <span className='bg-signal-active inline-flex size-2 animate-pulse rounded-full' />
+                <AnimatePresence mode='wait'>
+                  <motion.span
+                    key={scanStep}
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -5 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className='text-foreground font-medium'
+                  >
+                    {SCAN_STEPS[scanStep]}
+                  </motion.span>
+                </AnimatePresence>
               </div>
 
-              <div className='flex flex-wrap gap-1.5'>
-                {audit.icp.verticals.map((v) => (
+              <div className='flex items-center gap-1.5 font-mono text-[10px]'>
+                {SCAN_STEPS.map((label, idx) => (
                   <span
-                    key={v}
-                    className='border-border bg-background text-foreground rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium'
+                    key={label}
+                    className={`rounded-full px-2 py-0.5 transition-colors ${
+                      idx <= scanStep
+                        ? 'bg-signal-active-soft text-signal-active border-signal-active/30 border'
+                        : 'bg-muted text-muted-foreground border-border border'
+                    }`}
                   >
-                    {VERTICAL_LABELS[v]}
+                    0{idx + 1}
                   </span>
                 ))}
               </div>
             </div>
 
-            <div className='border-border/70 mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2'>
-              <div>
-                <p className='text-muted-foreground/75 font-mono text-[10px] font-medium tracking-wider uppercase'>
-                  Recommended Decision Makers
-                </p>
-                <div className='mt-1.5 flex flex-wrap gap-1.5'>
-                  {audit.icp.targetBuyers.map((buyer) => (
+            <div className='mt-4 grid gap-4 md:grid-cols-3'>
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className='border-border bg-muted/70 h-56 animate-pulse rounded-xl border'
+                />
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {/* Live Audit Results */}
+        {!loading && audit && (
+          <motion.div
+            key={`audit-results-${audit.icp.sellerName}-${audit.matches.length}`}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className='mt-6 flex flex-col gap-4 text-left'
+          >
+            {/* Inferred Seller ICP Banner */}
+            <div className='glass-panel rounded-2xl p-5'>
+              <div className='flex flex-wrap items-start justify-between gap-4'>
+                <div className='max-w-2xl'>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <span className='border-signal-active/30 bg-signal-active-soft text-signal-active inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium'>
+                      <span className='bg-signal-active size-1.5 rounded-full' />
+                      Audit complete in {(audit.meta.latencyMs / 1000).toFixed(2)}s
+                    </span>
+                    <span className='text-muted-foreground/75 font-mono text-[11px]'>
+                      engine: {audit.meta.extractionMode}
+                    </span>
+                  </div>
+
+                  <h2 className='text-foreground mt-2.5 text-lg font-semibold tracking-tight'>
+                    {audit.icp.sellerName}{' '}
+                    <span className='text-muted-foreground font-normal'>
+                      — matched against live public records
+                    </span>
+                  </h2>
+                  <p className='text-muted-foreground mt-1 text-sm leading-relaxed'>
+                    {audit.icp.whatTheySell}
+                  </p>
+                </div>
+
+                <div className='flex flex-wrap gap-1.5'>
+                  {audit.icp.verticals.map((v) => (
                     <span
-                      key={buyer}
-                      className='border-border bg-muted text-secondary-foreground rounded border px-2 py-0.5 text-xs'
+                      key={v}
+                      className='border-border bg-background/80 text-foreground rounded-md border px-2.5 py-1 font-mono text-[11px] font-medium'
                     >
-                      {buyer}
+                      {VERTICAL_LABELS[v]}
                     </span>
                   ))}
                 </div>
               </div>
 
-              <div className='flex flex-col justify-between'>
-                <p className='text-muted-foreground/75 font-mono text-[10px] font-medium tracking-wider uppercase'>
-                  Outreach Angle
-                </p>
-                <div className='mt-1 flex items-start justify-between gap-2'>
-                  <p className='text-secondary-foreground text-xs leading-relaxed'>
-                    {audit.icp.outreachAngle}
+              <div className='border-border/70 mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2'>
+                <div>
+                  <p className='text-muted-foreground/75 font-mono text-[10px] font-medium tracking-wider uppercase'>
+                    Recommended Decision Makers
                   </p>
-                  <button
-                    type='button'
-                    onClick={() => void handleCopyAngle()}
-                    className='border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground shrink-0 cursor-pointer rounded border px-2 py-1 font-mono text-[10px]'
-                  >
-                    {copiedAngle ? 'Copied' : 'Copy'}
-                  </button>
+                  <div className='mt-1.5 flex flex-wrap gap-1.5'>
+                    {audit.icp.targetBuyers.map((buyer) => (
+                      <span
+                        key={buyer}
+                        className='border-border bg-muted text-secondary-foreground rounded border px-2 py-0.5 text-xs'
+                      >
+                        {buyer}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className='flex flex-col justify-between'>
+                  <p className='text-muted-foreground/75 font-mono text-[10px] font-medium tracking-wider uppercase'>
+                    Outreach Angle
+                  </p>
+                  <div className='mt-1 flex items-start justify-between gap-2'>
+                    <p className='text-secondary-foreground text-xs leading-relaxed'>
+                      {audit.icp.outreachAngle}
+                    </p>
+                    <button
+                      type='button'
+                      onClick={() => void handleCopyAngle()}
+                      className='border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground shrink-0 cursor-pointer rounded border px-2 py-1 font-mono text-[10px] transition-colors'
+                    >
+                      {copiedAngle ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Top 3 Live Matched Accounts */}
-          {audit.matches.length > 0 ? (
-            <div className='grid gap-4 md:grid-cols-3'>
-              {audit.matches.map((item, idx) => (
-                <SignalAccountCard key={item.company.id} item={item} rank={idx + 1} />
-              ))}
-            </div>
-          ) : (
-            <div className='border-border bg-card text-muted-foreground rounded-xl border p-6 text-center text-sm'>
-              No active buying windows found yet in <code>data/local.db</code>. Run{' '}
-              <code>pipeline/ingest.py</code> and <code>pipeline/engine.py</code> to seed records.
-            </div>
-          )}
+            {/* Top 3 Live Matched Accounts */}
+            {audit.matches.length > 0 ? (
+              <div className='grid gap-4 md:grid-cols-3'>
+                {audit.matches.map((item, idx) => (
+                  <motion.div
+                    key={item.company.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.36,
+                      delay: idx * 0.08,
+                      ease: [0.22, 1, 0.36, 1]
+                    }}
+                    className='flex'
+                  >
+                    <SignalAccountCard item={item} rank={idx + 1} />
+                  </motion.div>
+                ))}
+              </div>
+            ) : (
+              <div className='glass-card text-muted-foreground rounded-xl p-6 text-center text-sm'>
+                No active buying windows found yet in <code>data/local.db</code>. Run{' '}
+                <code>pipeline/ingest.py</code> and <code>pipeline/engine.py</code> to seed records.
+              </div>
+            )}
 
-          {/* Action Bar into Full Workspace */}
-          <div className='border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs'>
-            <span className='text-muted-foreground'>
-              Every signal above is linked to its primary government, clinical, DNS, or GitHub source with full reasoning traces.
-            </span>
-            <div className='flex items-center gap-3'>
-              <Link
-                href='/dashboard/backtest'
-                className='text-secondary-foreground hover:text-foreground font-mono font-medium'
-              >
-                Run CRM Backtest →
-              </Link>
-              <Link
-                href='/dashboard/prospects'
-                className='bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg px-3 py-1.5 font-mono font-medium'
-              >
-                Open All Prospects
-              </Link>
+            {/* Action Bar into Full Workspace */}
+            <div className='glass-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs'>
+              <span className='text-muted-foreground'>
+                Every signal above is linked to its primary government, clinical, DNS, or GitHub
+                source with full reasoning traces.
+              </span>
+              <div className='flex items-center gap-3'>
+                <Link
+                  href='/dashboard/backtest'
+                  className='text-secondary-foreground hover:text-foreground font-mono font-medium'
+                >
+                  Run CRM Backtest →
+                </Link>
+                <Link
+                  href='/dashboard/prospects'
+                  className='bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg px-3 py-1.5 font-mono font-medium'
+                >
+                  Open All Prospects
+                </Link>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -277,10 +277,10 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
                       page: 1
                     }))
                   }
-                  className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
+                  className={`cursor-pointer rounded-xl p-4 text-left transition-colors ${
                     active
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border bg-card text-foreground hover:border-foreground/40'
+                      ? 'border border-primary bg-primary text-primary-foreground shadow-sm'
+                      : 'glass-card text-foreground'
                   }`}
                 >
                   <div className='flex items-center justify-between'>
@@ -307,7 +307,7 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
         )}
 
         {/* Filter Toolbar */}
-        <div className='border-border bg-card mt-5 flex flex-col gap-3 rounded-xl border p-3.5 lg:flex-row lg:items-center lg:justify-between'>
+        <div className='glass-panel mt-5 flex flex-col gap-3 rounded-xl p-3.5 lg:flex-row lg:items-center lg:justify-between'>
           <div className='flex flex-1 flex-wrap items-center gap-2.5'>
             <input
               type='search'
@@ -428,7 +428,7 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
               >
                 {table.getRowModel().rows.length > 0 ? (
                   table.getRowModel().rows.map((row) => (
-                    <tr key={row.id} className='hover:bg-background/70 transition-colors'>
+                    <tr key={row.id} className='bg-card hover:bg-muted/40 transition-colors'>
                       {row.getAllCells().map((cell) => (
                         <td key={cell.id} className='px-4 py-3.5 align-top'>
                           <FlexRender cell={cell} />

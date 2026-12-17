@@ -2,6 +2,7 @@
 
 import { type FormEvent, useId, useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { WorkspaceNav } from '@/components/workspace-nav';
 import type {
   WatcherEvaluationResult,
@@ -63,7 +64,9 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
       });
       const data = await resp.json();
       if (!resp.ok) {
-        setError(data?.error ?? 'Failed to compile watcher rule.');
+        const message = data?.error ?? 'Failed to compile watcher rule.';
+        setError(message);
+        toast.error(message);
         return;
       }
 
@@ -71,8 +74,12 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
       setRuleName(data.suggestedName);
       setCompiledSpec(data.spec as WatcherRuleSpec);
       setPreviewEval(data.evaluation as WatcherEvaluationResult);
+      toast.success(
+        `Compiled AST · ${(data.evaluation as WatcherEvaluationResult).totalMatches} matching windows`
+      );
     } catch {
       setError('Network error while compiling rule.');
+      toast.error('Network error while compiling rule.');
     } finally {
       setCompiling(false);
     }
@@ -103,19 +110,24 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
       });
       const data = await resp.json();
       if (!resp.ok) {
-        setError(data?.error ?? 'Failed to save watcher.');
+        const message = data?.error ?? 'Failed to save watcher.';
+        setError(message);
+        toast.error(message);
         return;
       }
 
-      setRules((prev) => [data.rule as WatcherRuleRecord, ...prev]);
+      const savedRule = data.rule as WatcherRuleRecord;
+      setRules((prev) => [savedRule, ...prev]);
       setCompiledSpec(null);
       setPreviewEval(null);
       setPrompt('');
       setRuleName('');
       setDeliveryTarget('');
       setDeliveryChannel('none');
+      toast.success(`Watcher "${savedRule.name}" activated`);
     } catch {
       setError('Network error while saving watcher.');
+      toast.error('Network error while saving watcher.');
     } finally {
       setSaving(false);
     }
@@ -130,12 +142,12 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
       });
       const data = await resp.json();
       if (resp.ok && data.rule) {
-        setRules((prev) =>
-          prev.map((r) => (r.id === rule.id ? (data.rule as WatcherRuleRecord) : r))
-        );
+        const updated = data.rule as WatcherRuleRecord;
+        setRules((prev) => prev.map((r) => (r.id === rule.id ? updated : r)));
+        toast.success(updated.isActive ? `Resumed "${updated.name}"` : `Paused "${updated.name}"`);
       }
     } catch {
-      // Ignore transient toggle errors
+      toast.error('Failed to update watcher state.');
     }
   }
 
@@ -144,17 +156,19 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
       const resp = await fetch(`/api/watchers/${encodeURIComponent(rule.id)}`);
       const data = await resp.json();
       if (resp.ok && data.rule) {
+        const evaluation = data.evaluation as WatcherEvaluationResult;
         setRules((prev) =>
           prev.map((r) => (r.id === rule.id ? (data.rule as WatcherRuleRecord) : r))
         );
         setPrompt(rule.naturalLanguagePrompt);
         setRuleName(rule.name);
         setCompiledSpec(rule.compiledSpec);
-        setPreviewEval(data.evaluation as WatcherEvaluationResult);
+        setPreviewEval(evaluation);
         setCompilerMode('saved-rule-reeval');
+        toast.success(`Re-evaluated "${rule.name}" · ${evaluation.totalMatches} matches`);
       }
     } catch {
-      // Ignore transient refresh errors
+      toast.error('Failed to re-evaluate watcher rule.');
     }
   }
 
@@ -165,9 +179,10 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
       });
       if (resp.ok) {
         setRules((prev) => prev.filter((r) => r.id !== id));
+        toast.success('Watcher rule deleted');
       }
     } catch {
-      // Ignore transient delete errors
+      toast.error('Failed to delete watcher rule.');
     }
   }
 
@@ -199,7 +214,7 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
         </div>
 
         {/* Rule Compiler Input Card */}
-        <section className='mt-6 rounded-2xl border border-border bg-card p-5'>
+        <section className='glass-panel mt-6 rounded-2xl p-5'>
           <form onSubmit={onSubmitCompile} className='space-y-3'>
             <label
               htmlFor={promptInputId}
@@ -255,7 +270,7 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
         {compiledSpec && previewEval && (
           <section className='mt-6 grid gap-6 lg:grid-cols-12'>
             {/* Left 5 Cols: Compiled Rule AST + Save Controls */}
-            <div className='rounded-2xl border border-primary bg-card p-5 lg:col-span-5'>
+            <div className='glass-card rounded-2xl border-primary/40 p-5 lg:col-span-5'>
               <div className='flex items-center justify-between'>
                 <span className='font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground'>
                   Compiled Deterministic AST
@@ -384,7 +399,7 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
             </div>
 
             {/* Right 7 Cols: Live Evaluated Matches */}
-            <div className='rounded-2xl border border-border bg-card p-5 lg:col-span-7'>
+            <div className='glass-card rounded-2xl p-5 lg:col-span-7'>
               <div className='flex items-center justify-between'>
                 <h2 className='text-base font-semibold tracking-tight text-foreground'>
                   Live Graph Matches ({previewEval.totalMatches})
@@ -453,7 +468,7 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
         )}
 
         {/* Saved Autonomous Watchers Table */}
-        <section className='mt-8 rounded-2xl border border-border bg-card p-6'>
+        <section className='glass-card mt-8 rounded-2xl p-6'>
           <div className='flex items-center justify-between'>
             <div>
               <h2 className='text-base font-semibold tracking-tight text-foreground'>

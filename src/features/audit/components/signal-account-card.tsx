@@ -1,10 +1,6 @@
 import Link from 'next/link';
 import type { ProspectListItem } from '@/lib/db/types';
-import {
-  formatShortMonospaceDate,
-  formatSignalLabel,
-  VERTICAL_LABELS
-} from '../types';
+import { formatShortMonospaceDate, formatSignalLabel, VERTICAL_LABELS } from '../types';
 
 interface SignalAccountCardProps {
   item: ProspectListItem;
@@ -47,7 +43,7 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
   const location = [company.hqCity, company.hqState].filter(Boolean).join(', ');
 
   return (
-    <article className='group border-border bg-card hover:border-foreground/25 flex flex-col justify-between rounded-xl border p-5 transition-colors'>
+    <article className='glass-card group flex w-full flex-col justify-between rounded-xl p-5'>
       <div>
         {/* Card Header: Entity + Window Status */}
         <div className='flex items-start justify-between gap-3'>
@@ -92,13 +88,11 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
         </div>
 
         {/* Synthesized Why Now */}
-        <div className='border-border/80 bg-background mt-4 rounded-lg border p-3'>
+        <div className='border-border/75 bg-background/75 mt-4 rounded-lg border p-3 backdrop-blur-xs'>
           <p className='text-muted-foreground font-mono text-[10px] font-medium tracking-wider uppercase'>
             Why now
           </p>
-          <p className='text-foreground/90 mt-1 text-sm leading-relaxed'>
-            {activeWindow.whyNow}
-          </p>
+          <p className='text-foreground/90 mt-1 text-sm leading-relaxed'>{activeWindow.whyNow}</p>
         </div>
 
         {/* Chronological Evidence Chain */}
@@ -107,17 +101,15 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
             <span className='text-muted-foreground font-mono text-[10px] font-medium tracking-wider uppercase'>
               Verified Records ({signalCount})
             </span>
-            <span className='text-muted-foreground/75 font-mono text-[10px]'>
-              Source-linked
-            </span>
+            <span className='text-muted-foreground/75 font-mono text-[10px]'>Source-linked</span>
           </div>
 
-          <ol className='border-border relative space-y-2 border-l pl-3.5'>
+          <ol className='border-border relative flex flex-col gap-2.5 border-l pl-3.5'>
             {recentSignals.map((sig) => (
               <li key={sig.id} className='relative'>
-                <span className='border-border bg-card absolute top-1.5 -left-[18px] h-2 w-2 rounded-full border' />
+                <span className='border-border bg-card absolute top-1.5 -left-[18px] size-2 rounded-full border' />
                 <div className='flex flex-wrap items-center gap-1.5'>
-                  <span className='border-border bg-muted text-secondary-foreground rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium'>
+                  <span className='border-border/90 bg-background/90 text-foreground rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide'>
                     {formatShortMonospaceDate(sig.eventDate)}
                   </span>
                   <span className='text-muted-foreground font-mono text-[10px] tracking-wide uppercase'>

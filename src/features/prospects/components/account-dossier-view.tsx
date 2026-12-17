@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { motion } from 'motion/react';
+import { toast } from 'sonner';
 import { WorkspaceNav } from '@/components/workspace-nav';
 import {
   formatShortMonospaceDate,
@@ -348,30 +350,44 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
 
             {/* Right 5 Columns: Buying Committee vs. Reasoning Trace Audit Tab */}
             <aside className='lg:col-span-5'>
-              <div className='border-border bg-card sticky top-20 rounded-2xl border p-5'>
+              <div className='glass-panel sticky top-20 rounded-2xl p-5'>
                 {/* Tab Switcher */}
-                <div className='border-border bg-background grid grid-cols-2 rounded-xl border p-1 font-mono text-xs'>
+                <div className='border-border bg-background/80 grid grid-cols-2 rounded-xl border p-1 font-mono text-xs'>
                   <button
                     type='button'
                     onClick={() => setRightTab('committee')}
-                    className={`cursor-pointer rounded-lg py-2 font-medium transition-colors ${
+                    className={`relative cursor-pointer rounded-lg py-2 font-medium transition-colors ${
                       rightTab === 'committee'
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'text-primary-foreground'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Buying Committee
+                    {rightTab === 'committee' && (
+                      <motion.span
+                        layoutId='dossier-tab-pill'
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className='absolute inset-0 rounded-lg bg-primary'
+                      />
+                    )}
+                    <span className='relative z-10'>Buying Committee</span>
                   </button>
                   <button
                     type='button'
                     onClick={() => setRightTab('trace')}
-                    className={`cursor-pointer rounded-lg py-2 font-medium transition-colors ${
+                    className={`relative cursor-pointer rounded-lg py-2 font-medium transition-colors ${
                       rightTab === 'trace'
-                        ? 'bg-primary text-primary-foreground'
+                        ? 'text-primary-foreground'
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    Reasoning Trace ({traces.length})
+                    {rightTab === 'trace' && (
+                      <motion.span
+                        layoutId='dossier-tab-pill'
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className='absolute inset-0 rounded-lg bg-primary'
+                      />
+                    )}
+                    <span className='relative z-10'>Reasoning Trace ({traces.length})</span>
                   </button>
                 </div>
 
@@ -419,12 +435,13 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                         </span>
                         <button
                           type='button'
-                          onClick={() =>
+                          onClick={() => {
                             void copyText(
                               'draft',
                               `Subject: ${outreach.subject}\n\n${outreach.body}`
-                            )
-                          }
+                            );
+                            toast.success('Outreach draft copied to clipboard');
+                          }}
                           className='border-border bg-card text-secondary-foreground hover:border-primary cursor-pointer rounded border px-2 py-0.5 font-mono text-[10px]'
                         >
                           {copiedKey === 'draft' ? 'Copied' : 'Copy Draft'}
@@ -447,9 +464,10 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                         </span>
                         <button
                           type='button'
-                          onClick={() =>
-                            void copyText('mcp', `get_account_dossier(company_id="${company.id}")`)
-                          }
+                          onClick={() => {
+                            void copyText('mcp', `get_account_dossier(company_id="${company.id}")`);
+                            toast.success('MCP query snippet copied');
+                          }}
                           className='text-muted-foreground hover:text-foreground cursor-pointer font-mono text-[10px]'
                         >
                           {copiedKey === 'mcp' ? 'Copied' : 'Copy'}

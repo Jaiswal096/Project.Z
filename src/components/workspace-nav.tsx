@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { motion } from 'motion/react';
 
 interface WorkspaceNavProps {
   rightSlot?: ReactNode;
@@ -22,7 +23,7 @@ export function WorkspaceNav({ rightSlot, breadcrumb }: WorkspaceNavProps) {
   return (
     <header
       data-surface='editorial-light'
-      className='sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur print:hidden'
+      className='sticky top-0 z-30 border-b border-border/70 bg-card/80 backdrop-blur-xl print:hidden'
     >
       <div className='mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6'>
         <div className='flex min-w-0 items-center gap-5'>
@@ -43,19 +44,26 @@ export function WorkspaceNav({ rightSlot, breadcrumb }: WorkspaceNavProps) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`whitespace-nowrap rounded-md px-2.5 py-1.5 transition-colors ${
+                  className={`relative whitespace-nowrap rounded-md px-2.5 py-1.5 transition-colors ${
                     isActive
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                      ? 'text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-secondary/80 hover:text-foreground'
                   }`}
                 >
-                  {item.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId='active-workspace-pill'
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className='absolute inset-0 rounded-md bg-primary'
+                    />
+                  )}
+                  <span className='relative z-10'>{item.label}</span>
                 </Link>
               );
             })}
             <Link
               href='/'
-              className='hidden whitespace-nowrap rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground md:inline-block'
+              className='hidden whitespace-nowrap rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-secondary/80 hover:text-foreground md:inline-block'
             >
               60s Live Audit
             </Link>
@@ -68,7 +76,22 @@ export function WorkspaceNav({ rightSlot, breadcrumb }: WorkspaceNavProps) {
           )}
         </div>
 
-        <div className='flex shrink-0 items-center gap-3'>{rightSlot}</div>
+        <div className='flex shrink-0 items-center gap-2.5'>
+          <button
+            type='button'
+            onClick={() =>
+              window.dispatchEvent(new CustomEvent('signalledger:open-command-palette'))
+            }
+            aria-label='Open command palette'
+            className='hidden cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 py-1 font-mono text-[11px] text-muted-foreground shadow-xs transition-colors hover:border-ring hover:text-foreground sm:inline-flex'
+          >
+            <span>Search</span>
+            <kbd className='rounded border border-border bg-card px-1 py-0.5 text-[10px] leading-none text-muted-foreground'>
+              ⌘K
+            </kbd>
+          </button>
+          {rightSlot}
+        </div>
       </div>
     </header>
   );

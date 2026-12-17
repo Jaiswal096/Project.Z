@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { toast } from 'sonner';
 import {
   formatShortMonospaceDate,
   formatSignalLabel,
@@ -55,12 +56,17 @@ export function ExecutiveBriefPanel({
       });
       const data = await resp.json();
       if (!resp.ok || !data?.brief) {
-        setError(data?.error ?? 'Failed to compile executive brief.');
+        const message = data?.error ?? 'Failed to compile executive brief.';
+        setError(message);
+        toast.error(message);
         return;
       }
       setBrief(data.brief as ExecutiveBriefPayload);
+      toast.success(`Pre-call brief compiled for ${companyName}`);
     } catch {
-      setError('Network error while compiling pre-call brief.');
+      const message = 'Network error while compiling pre-call brief.';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -71,9 +77,10 @@ export function ExecutiveBriefPanel({
     try {
       await navigator.clipboard.writeText(brief.markdown);
       setCopiedMd(true);
+      toast.success('Executive brief Markdown copied');
       setTimeout(() => setCopiedMd(false), 1800);
     } catch {
-      // Ignore restricted clipboard contexts
+      toast.error('Clipboard access blocked in this browser');
     }
   }
 
@@ -92,6 +99,7 @@ export function ExecutiveBriefPanel({
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+    toast.success('Downloaded pre-call Markdown brief');
   }
 
   return (

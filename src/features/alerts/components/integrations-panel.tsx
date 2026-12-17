@@ -2,6 +2,8 @@
 
 import { useId, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'motion/react';
+import { toast } from 'sonner';
 import { WorkspaceNav } from '@/components/workspace-nav';
 import type { ProspectListItem } from '@/lib/db/types';
 import {
@@ -81,7 +83,9 @@ export function IntegrationsPanel({ accounts, repoRootPath }: IntegrationsPanelP
       });
       const data = await resp.json();
       if (!resp.ok) {
-        setError(data?.error ?? 'Dispatch failed.');
+        const message = data?.error ?? 'Dispatch failed.';
+        setError(message);
+        toast.error(message);
         return;
       }
 
@@ -99,8 +103,12 @@ export function IntegrationsPanel({ accounts, repoRootPath }: IntegrationsPanelP
         },
         ...prev.slice(0, 7)
       ]);
+      toast.success(
+        `${dryRun ? 'Dry-run payload compiled' : 'Signed alert delivered'} · HTTP ${data.httpStatus}`
+      );
     } catch {
       setError('Network error while dispatching alert.');
+      toast.error('Network error while dispatching alert.');
     } finally {
       setSending(false);
     }
@@ -110,9 +118,10 @@ export function IntegrationsPanel({ accounts, repoRootPath }: IntegrationsPanelP
     try {
       await navigator.clipboard.writeText(mcpSnippet);
       setCopiedMcp(true);
+      toast.success('FastMCP JSON config copied to clipboard');
       setTimeout(() => setCopiedMcp(false), 1800);
     } catch {
-      // Ignore restricted clipboard errors
+      toast.error('Clipboard access blocked in this browser');
     }
   }
 
@@ -143,33 +152,43 @@ export function IntegrationsPanel({ accounts, repoRootPath }: IntegrationsPanelP
 
         <div className='mt-7 grid gap-6 lg:grid-cols-12'>
           {/* Left 6 Cols: Interactive Dispatcher */}
-          <section className='border-border bg-card rounded-2xl border p-6 lg:col-span-6'>
+          <section className='glass-panel rounded-2xl p-6 lg:col-span-6'>
             <div className='flex items-center justify-between'>
               <h2 className='text-foreground text-base font-semibold tracking-tight'>
                 Test Live Alert Dispatch
               </h2>
-              <div className='border-border bg-background inline-flex rounded-lg border p-0.5 font-mono text-[11px]'>
+              <div className='border-border bg-background/80 inline-flex rounded-lg border p-0.5 font-mono text-[11px]'>
                 <button
                   type='button'
                   onClick={() => setChannel('slack')}
-                  className={`cursor-pointer rounded-md px-2.5 py-1 ${
-                    channel === 'slack'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground'
+                  className={`relative cursor-pointer rounded-md px-2.5 py-1 transition-colors ${
+                    channel === 'slack' ? 'text-primary-foreground' : 'text-muted-foreground'
                   }`}
                 >
-                  Slack Block Kit
+                  {channel === 'slack' && (
+                    <motion.span
+                      layoutId='alert-channel-pill'
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className='absolute inset-0 rounded-md bg-primary'
+                    />
+                  )}
+                  <span className='relative z-10'>Slack Block Kit</span>
                 </button>
                 <button
                   type='button'
                   onClick={() => setChannel('webhook')}
-                  className={`cursor-pointer rounded-md px-2.5 py-1 ${
-                    channel === 'webhook'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground'
+                  className={`relative cursor-pointer rounded-md px-2.5 py-1 transition-colors ${
+                    channel === 'webhook' ? 'text-primary-foreground' : 'text-muted-foreground'
                   }`}
                 >
-                  JSON Webhook
+                  {channel === 'webhook' && (
+                    <motion.span
+                      layoutId='alert-channel-pill'
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className='absolute inset-0 rounded-md bg-primary'
+                    />
+                  )}
+                  <span className='relative z-10'>JSON Webhook</span>
                 </button>
               </div>
             </div>
@@ -291,7 +310,7 @@ export function IntegrationsPanel({ accounts, repoRootPath }: IntegrationsPanelP
           {/* Right 6 Cols: Live #signals Slack Card Preview + FastMCP Config */}
           <div className='space-y-6 lg:col-span-6'>
             {selected && (
-              <section className='border-border bg-card rounded-2xl border p-6'>
+              <section className='glass-card rounded-2xl p-6'>
                 <div className='border-border/70 flex items-center justify-between border-b pb-3'>
                   <div className='flex items-center gap-2'>
                     <span className='text-foreground font-mono text-xs font-semibold'>
@@ -376,7 +395,7 @@ export function IntegrationsPanel({ accounts, repoRootPath }: IntegrationsPanelP
             )}
 
             {/* FastMCP Agent Connection Block */}
-            <section className='border-border bg-card rounded-2xl border p-6'>
+            <section className='glass-card rounded-2xl p-6'>
               <div className='flex items-center justify-between gap-2'>
                 <div>
                   <h2 className='text-foreground text-base font-semibold tracking-tight'>

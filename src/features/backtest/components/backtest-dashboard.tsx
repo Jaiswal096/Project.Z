@@ -1,6 +1,7 @@
 'use client';
 
 import { ChangeEvent, useState } from 'react';
+import { toast } from 'sonner';
 import { WorkspaceNav } from '@/components/workspace-nav';
 import {
   Bar,
@@ -47,8 +48,13 @@ export function BacktestDashboard() {
     try {
       const data = await runSampleBacktest({ minLeadDays, maxLeadDays });
       setResponse(data);
+      toast.success(
+        `Sample backtest complete · ${data.result.conversion_lift.toFixed(2)}x calibrated lift`
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sample backtest failed.');
+      const message = err instanceof Error ? err.message : 'Sample backtest failed.';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -63,8 +69,13 @@ export function BacktestDashboard() {
     try {
       const data = await uploadBacktestCsv({ file, minLeadDays, maxLeadDays });
       setResponse(data);
+      toast.success(
+        `Evaluated ${file.name} · ${data.result.conversion_lift.toFixed(2)}x signal lift`
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to evaluate CSV.');
+      const message = err instanceof Error ? err.message : 'Failed to evaluate CSV.';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
       e.target.value = '';
@@ -96,7 +107,7 @@ export function BacktestDashboard() {
 
       <main className='mx-auto max-w-7xl px-4 py-8 sm:px-6'>
         {/* Header + Controls */}
-        <section className='border-border bg-card rounded-2xl border p-6'>
+        <section className='glass-panel rounded-2xl p-6'>
           <div className='flex flex-col justify-between gap-5 lg:flex-row lg:items-end'>
             <div className='max-w-2xl'>
               <p className='text-muted-foreground font-mono text-[11px] tracking-wider uppercase'>
@@ -214,7 +225,7 @@ export function BacktestDashboard() {
                 </p>
               </div>
 
-              <div className='border-border bg-card rounded-xl border p-5'>
+              <div className='glass-card rounded-xl p-5'>
                 <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
                   Signal-Present Win Rate
                 </p>
@@ -226,7 +237,7 @@ export function BacktestDashboard() {
                 </p>
               </div>
 
-              <div className='border-border bg-card rounded-xl border p-5'>
+              <div className='glass-card rounded-xl p-5'>
                 <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
                   Won-Deal Signal Recall
                 </p>
@@ -238,7 +249,7 @@ export function BacktestDashboard() {
                 </p>
               </div>
 
-              <div className='border-border bg-card rounded-xl border p-5'>
+              <div className='glass-card rounded-xl p-5'>
                 <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
                   Signal-Attributed Revenue
                 </p>
@@ -253,7 +264,7 @@ export function BacktestDashboard() {
 
             {/* Recharts Win-Rate by Signal Type vs Baseline */}
             <div className='grid gap-6 lg:grid-cols-12'>
-              <section className='border-border bg-card rounded-2xl border p-6 lg:col-span-7'>
+              <section className='glass-card rounded-2xl p-6 lg:col-span-7'>
                 <div className='flex items-center justify-between'>
                   <div>
                     <h2 className='text-foreground text-base font-semibold tracking-tight'>
@@ -333,7 +344,7 @@ export function BacktestDashboard() {
               </section>
 
               {/* Logistic Regression Feature Importance Table */}
-              <section className='border-border bg-card rounded-2xl border p-6 lg:col-span-5'>
+              <section className='glass-card rounded-2xl p-6 lg:col-span-5'>
                 <h2 className='text-foreground text-base font-semibold tracking-tight'>
                   Signal Lift &amp; LogReg Weights
                 </h2>
@@ -389,7 +400,7 @@ export function BacktestDashboard() {
 
             {/* Verified Matched Deal Examples */}
             {res.matched_examples.length > 0 && (
-              <section className='border-border bg-card rounded-2xl border p-6'>
+              <section className='glass-card rounded-2xl p-6'>
                 <h2 className='text-foreground text-base font-semibold tracking-tight'>
                   Sample Resolved Pre-Close Deal Proofs
                 </h2>
