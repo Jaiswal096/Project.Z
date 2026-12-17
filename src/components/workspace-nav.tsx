@@ -1,9 +1,11 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
+import { toast } from 'sonner';
+import { useWorkspace } from '@/components/workspace-context';
 
 interface WorkspaceNavProps {
   rightSlot?: ReactNode;
@@ -19,6 +21,23 @@ const NAV_ITEMS = [
 
 export function WorkspaceNav({ rightSlot, breadcrumb }: WorkspaceNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const workspace = useWorkspace();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await fetch('/api/auth/demo', { method: 'DELETE' });
+      toast.success('Signed out of workspace');
+      router.push('/');
+      router.refresh();
+    } catch {
+      toast.error('Failed to sign out');
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <header
@@ -90,6 +109,37 @@ export function WorkspaceNav({ rightSlot, breadcrumb }: WorkspaceNavProps) {
               ⌘K
             </kbd>
           </button>
+
+          {workspace?.mode === 'authenticated' ? (
+            <div className='hidden items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 py-1 font-mono text-[11px] text-muted-foreground md:inline-flex'>
+              <span className='max-w-[140px] truncate text-foreground'>
+                {workspace.workspaceName}
+              </span>
+              <span>·</span>
+              <span className='uppercase'>{workspace.planTier}</span>
+              <span className='text-border'>|</span>
+              <button
+                type='button'
+                disabled={signingOut}
+                onClick={() => void handleSignOut()}
+                className='cursor-pointer text-foreground/80 transition-colors hover:text-foreground disabled:opacity-50'
+              >
+                {signingOut ? '...' : 'Sign out'}
+              </button>
+            </div>
+          ) : (
+            <div className='hidden items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 py-1 font-mono text-[11px] text-muted-foreground md:inline-flex'>
+              <span>Demo Sandbox</span>
+              <span className='text-border'>·</span>
+              <Link
+                href={`/login?next=${encodeURIComponent(pathname || '/dashboard/prospects')}`}
+                className='font-medium text-foreground underline-offset-2 hover:underline'
+              >
+                Sign in
+              </Link>
+            </div>
+          )}
+
           {rightSlot}
         </div>
       </div>

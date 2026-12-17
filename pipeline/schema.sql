@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS reasoning_traces (
 
 CREATE TABLE IF NOT EXISTS crm_deals (
   id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL DEFAULT 'ws_demo_sandbox',
   company_name TEXT NOT NULL,
   matched_company_id TEXT REFERENCES companies(id) ON DELETE SET NULL,
   outcome TEXT NOT NULL CHECK(outcome IN ('won', 'lost')),
@@ -73,9 +74,26 @@ CREATE TABLE IF NOT EXISTS crm_deals (
   uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS watcher_rules (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL DEFAULT 'ws_demo_sandbox',
+  name TEXT NOT NULL,
+  natural_language_prompt TEXT NOT NULL,
+  compiled_spec_json TEXT NOT NULL,
+  delivery_channel TEXT NOT NULL DEFAULT 'none' CHECK(delivery_channel IN ('none', 'slack', 'webhook')),
+  delivery_target TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  match_count INTEGER NOT NULL DEFAULT 0,
+  last_evaluated_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_companies_vertical ON companies(vertical);
 CREATE INDEX IF NOT EXISTS idx_companies_norm_name ON companies(normalized_name);
 CREATE INDEX IF NOT EXISTS idx_signals_company_date ON signal_events(company_id, event_date DESC);
 CREATE INDEX IF NOT EXISTS idx_signals_vertical_type ON signal_events(vertical, signal_type);
 CREATE INDEX IF NOT EXISTS idx_windows_status_conf ON buying_windows(status, confidence_score DESC);
 CREATE INDEX IF NOT EXISTS idx_crm_matched_close ON crm_deals(matched_company_id, close_date);
+CREATE INDEX IF NOT EXISTS idx_crm_deals_workspace ON crm_deals(workspace_id, close_date DESC);
+CREATE INDEX IF NOT EXISTS idx_watcher_rules_active ON watcher_rules(is_active, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_watcher_rules_workspace ON watcher_rules(workspace_id, is_active, created_at DESC);

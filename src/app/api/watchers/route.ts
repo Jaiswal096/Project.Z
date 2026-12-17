@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Vertical, WindowStatus } from '@/lib/db/types';
 import { getWatcherRepository, VALID_SIGNAL_TYPES, type WatcherRuleSpec } from '@/lib/db/watchers';
+import { getActiveWorkspaceContext } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -267,8 +268,12 @@ async function compileRuleWithGemini(
 
 export async function GET() {
   try {
+    const ctx = await getActiveWorkspaceContext();
+    if (!ctx) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const repo = getWatcherRepository();
-    const rules = await repo.listRules();
+    const rules = await repo.listRules(ctx.workspaceId);
     return NextResponse.json({ rules });
   } catch (error) {
     console.error('[GET /api/watchers] Error:', error);
@@ -296,6 +301,14 @@ export async function POST(request: NextRequest) {
 
     const prompt = body.prompt.trim();
     const action = body.action ?? 'compile';
+
+    const ctx = await getActiveWorkspaceContext({
+      verifyUserForMutation: action === 'create'
+    });
+    if (!ctx) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const repo = getWatcherRepository();
 
     if (action === 'compile') {
@@ -311,6 +324,16 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    if (ctx.mode === 'demo_sandbox' && process.env.DEMO_SHOWCASE_MODE !== 'true') {
+      return NextResponse.json(
+        {
+          error:
+            'Demo Sandbox is read-only for saving rules. Create a free workspace to persist custom watchers.'
+        },
+        { status: 403 }
+      );
+    }
+
     // Create & persist watcher
     const finalSpec = body.spec
       ? sanitizeSpec(body.spec, prompt)
@@ -323,6 +346,7 @@ export async function POST(request: NextRequest) {
         : 'none';
 
     const created = await repo.createRule({
+      workspaceId: ctx.workspaceId,
       name: finalName,
       naturalLanguagePrompt: prompt,
       compiledSpec: finalSpec,

@@ -41,6 +41,7 @@ export interface WatcherRuleSpec {
 
 export interface WatcherRuleRecord {
   id: string;
+  workspaceId: string;
   name: string;
   naturalLanguagePrompt: string;
   compiledSpec: WatcherRuleSpec;
@@ -64,20 +65,26 @@ export interface WatcherEvaluationResult {
 }
 
 export interface WatcherRepository {
-  listRules(): Promise<WatcherRuleRecord[]>;
-  getRule(id: string): Promise<WatcherRuleRecord | null>;
+  listRules(workspaceId?: string): Promise<WatcherRuleRecord[]>;
+  getRule(id: string, workspaceId?: string): Promise<WatcherRuleRecord | null>;
   createRule(input: {
+    workspaceId?: string;
     name: string;
     naturalLanguagePrompt: string;
     compiledSpec: WatcherRuleSpec;
     deliveryChannel?: 'none' | 'slack' | 'webhook';
     deliveryTarget?: string | null;
   }): Promise<{ rule: WatcherRuleRecord; evaluation: WatcherEvaluationResult }>;
-  toggleRule(id: string, isActive: boolean): Promise<WatcherRuleRecord | null>;
-  deleteRule(id: string): Promise<boolean>;
+  toggleRule(
+    id: string,
+    isActive: boolean,
+    workspaceId?: string
+  ): Promise<WatcherRuleRecord | null>;
+  deleteRule(id: string, workspaceId?: string): Promise<boolean>;
   evaluateRuleSpec(spec: WatcherRuleSpec, limit?: number): Promise<WatcherEvaluationResult>;
   refreshRuleMatchCount(
-    id: string
+    id: string,
+    workspaceId?: string
   ): Promise<{ rule: WatcherRuleRecord; evaluation: WatcherEvaluationResult } | null>;
 }
 
@@ -104,6 +111,7 @@ function getSqliteDb(): Database.Database {
     globalForDb.__revIntelSqlite.exec(`
       CREATE TABLE IF NOT EXISTS watcher_rules (
         id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL DEFAULT 'ws_demo_sandbox',
         name TEXT NOT NULL,
         natural_language_prompt TEXT NOT NULL,
         compiled_spec_json TEXT NOT NULL,
@@ -114,7 +122,20 @@ function getSqliteDb(): Database.Database {
         last_evaluated_at TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
+    `);
+
+    const cols = globalForDb.__revIntelSqlite
+      .prepare('PRAGMA table_info(watcher_rules)')
+      .all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === 'workspace_id')) {
+      globalForDb.__revIntelSqlite.exec(
+        "ALTER TABLE watcher_rules ADD COLUMN workspace_id TEXT NOT NULL DEFAULT 'ws_demo_sandbox';"
+      );
+    }
+
+    globalForDb.__revIntelSqlite.exec(`
       CREATE INDEX IF NOT EXISTS idx_watcher_rules_active ON watcher_rules(is_active, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_watcher_rules_workspace ON watcher_rules(workspace_id, is_active, created_at DESC);
     `);
     globalForDb.revIntelWatchersBootstrapped = true;
   }
@@ -153,6 +174,7 @@ function mapWatcherRow(row: any): WatcherRuleRecord {
 
   return {
     id: String(row.id),
+    workspaceId: String(row.workspace_id ?? 'ws_demo_sandbox'),
     name: String(row.name),
     naturalLanguagePrompt: String(row.natural_language_prompt),
     compiledSpec: spec,
@@ -264,15 +286,19 @@ class SqliteWatcherRepository implements WatcherRepository {
     return getSqliteDb();
   }
 
-  async listRules(): Promise<WatcherRuleRecord[]> {
+  async listRules(workspaceId = 'ws_demo_sandbox'): Promise<WatcherRuleRecord[]> {
     const rows = this.db
-      .prepare('SELECT * FROM watcher_rules ORDER BY is_active DESC, created_at DESC')
-      .all();
+      .prepare(
+        'SELECT * FROM watcher_rules WHERE workspace_id = ? ORDER BY is_active DESC, created_at DESC'
+      )
+      .all(workspaceId);
     return rows.map(mapWatcherRow);
   }
 
-  async getRule(id: string): Promise<WatcherRuleRecord | null> {
-    const row = this.db.prepare('SELECT * FROM watcher_rules WHERE id = ?').get(id);
+  async getRule(id: string, workspaceId = 'ws_demo_sandbox'): Promise<WatcherRuleRecord | null> {
+    const row = this.db
+      .prepare('SELECT * FROM watcher_rules WHERE id = ? AND workspace_id = ?')
+      .get(id, workspaceId);
     return row ? mapWatcherRow(row) : null;
   }
 
@@ -419,6 +445,7 @@ class SqliteWatcherRepository implements WatcherRepository {
   }
 
   async createRule(input: {
+    workspaceId?: string;
     name: string;
     naturalLanguagePrompt: string;
     compiledSpec: WatcherRuleSpec;
@@ -426,17 +453,19 @@ class SqliteWatcherRepository implements WatcherRepository {
     deliveryTarget?: string | null;
   }): Promise<{ rule: WatcherRuleRecord; evaluation: WatcherEvaluationResult }> {
     const id = `wch_${crypto.randomBytes(8).toString('hex')}`;
+    const workspaceId = input.workspaceId ?? 'ws_demo_sandbox';
     const evaluation = await this.evaluateRuleSpec(input.compiledSpec, 25);
 
     this.db
       .prepare(
         `INSERT INTO watcher_rules (
-           id, name, natural_language_prompt, compiled_spec_json,
+           id, workspace_id, name, natural_language_prompt, compiled_spec_json,
            delivery_channel, delivery_target, is_active, match_count, last_evaluated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
       )
       .run(
         id,
+        workspaceId,
         input.name.trim(),
         input.naturalLanguagePrompt.trim(),
         JSON.stringify(input.compiledSpec),
@@ -446,35 +475,44 @@ class SqliteWatcherRepository implements WatcherRepository {
         evaluation.evaluatedAt
       );
 
-    const rule = (await this.getRule(id))!;
+    const rule = (await this.getRule(id, workspaceId))!;
     return { rule, evaluation };
   }
 
-  async toggleRule(id: string, isActive: boolean): Promise<WatcherRuleRecord | null> {
+  async toggleRule(
+    id: string,
+    isActive: boolean,
+    workspaceId = 'ws_demo_sandbox'
+  ): Promise<WatcherRuleRecord | null> {
     const info = this.db
-      .prepare('UPDATE watcher_rules SET is_active = ? WHERE id = ?')
-      .run(isActive ? 1 : 0, id);
+      .prepare('UPDATE watcher_rules SET is_active = ? WHERE id = ? AND workspace_id = ?')
+      .run(isActive ? 1 : 0, id, workspaceId);
     if (info.changes === 0) return null;
-    return this.getRule(id);
+    return this.getRule(id, workspaceId);
   }
 
-  async deleteRule(id: string): Promise<boolean> {
-    const info = this.db.prepare('DELETE FROM watcher_rules WHERE id = ?').run(id);
+  async deleteRule(id: string, workspaceId = 'ws_demo_sandbox'): Promise<boolean> {
+    const info = this.db
+      .prepare('DELETE FROM watcher_rules WHERE id = ? AND workspace_id = ?')
+      .run(id, workspaceId);
     return info.changes > 0;
   }
 
   async refreshRuleMatchCount(
-    id: string
+    id: string,
+    workspaceId = 'ws_demo_sandbox'
   ): Promise<{ rule: WatcherRuleRecord; evaluation: WatcherEvaluationResult } | null> {
-    const existing = await this.getRule(id);
+    const existing = await this.getRule(id, workspaceId);
     if (!existing) return null;
 
     const evaluation = await this.evaluateRuleSpec(existing.compiledSpec, 25);
     this.db
-      .prepare('UPDATE watcher_rules SET match_count = ?, last_evaluated_at = ? WHERE id = ?')
-      .run(evaluation.totalMatches, evaluation.evaluatedAt, id);
+      .prepare(
+        'UPDATE watcher_rules SET match_count = ?, last_evaluated_at = ? WHERE id = ? AND workspace_id = ?'
+      )
+      .run(evaluation.totalMatches, evaluation.evaluatedAt, id, workspaceId);
 
-    const updated = (await this.getRule(id))!;
+    const updated = (await this.getRule(id, workspaceId))!;
     return { rule: updated, evaluation };
   }
 }

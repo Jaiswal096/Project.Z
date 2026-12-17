@@ -167,7 +167,8 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
 
       const filtered = (data ?? []).filter((row) => {
         const c = row.companies;
-        const hay = `${c?.canonical_name ?? ''} ${c?.domain ?? ''} ${row.why_now ?? ''}`.toLowerCase();
+        const hay =
+          `${c?.canonical_name ?? ''} ${c?.domain ?? ''} ${row.why_now ?? ''}`.toLowerCase();
         return hay.includes(search);
       });
 
@@ -185,7 +186,10 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
     if (error) throw new Error(`Supabase listProspects failed: ${error.message}`);
 
     const items = await this.attachSignalsToWindows(
-      (data ?? []).map((row) => ({ company: mapCompany(row.companies), activeWindow: mapWindow(row) }))
+      (data ?? []).map((row) => ({
+        company: mapCompany(row.companies),
+        activeWindow: mapWindow(row)
+      }))
     );
 
     return { items, total: count ?? items.length, page, pageSize };
@@ -282,7 +286,10 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
     if (error) throw new Error(`Supabase matchAccountsForIcp failed: ${error.message}`);
 
     const hydrated = await this.attachSignalsToWindows(
-      (data ?? []).map((row) => ({ company: mapCompany(row.companies), activeWindow: mapWindow(row) }))
+      (data ?? []).map((row) => ({
+        company: mapCompany(row.companies),
+        activeWindow: mapWindow(row)
+      }))
     );
 
     const keywords = query.keywords.map((k) => k.toLowerCase().trim()).filter(Boolean);
@@ -312,7 +319,10 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
             .select('id, companies!inner(vertical)', { count: 'exact', head: true })
             .eq('status', 'open')
             .eq('companies.vertical', v),
-          this.sb.from('signal_events').select('id', { count: 'exact', head: true }).eq('vertical', v)
+          this.sb
+            .from('signal_events')
+            .select('id', { count: 'exact', head: true })
+            .eq('vertical', v)
         ]);
         if (cRes.error) throw new Error(cRes.error.message);
         if (wRes.error) throw new Error(wRes.error.message);
@@ -344,6 +354,7 @@ export class SupabaseWatcherRepository implements WatcherRepository {
     const row = rawRow as Record<string, unknown>;
     return {
       id: String(row.id),
+      workspaceId: String(row.workspace_id ?? 'ws_demo_sandbox'),
       name: String(row.name),
       naturalLanguagePrompt: String(row.natural_language_prompt),
       compiledSpec: JSON.parse(String(row.compiled_spec_json)) as WatcherRuleSpec,
@@ -356,21 +367,23 @@ export class SupabaseWatcherRepository implements WatcherRepository {
     };
   }
 
-  async listRules(): Promise<WatcherRuleRecord[]> {
+  async listRules(workspaceId = 'ws_demo_sandbox'): Promise<WatcherRuleRecord[]> {
     const { data, error } = await this.sb
       .from('watcher_rules')
       .select('*')
+      .eq('workspace_id', workspaceId)
       .order('is_active', { ascending: false })
       .order('created_at', { ascending: false });
     if (error) throw new Error(error.message);
     return (data ?? []).map((r) => this.mapRule(r));
   }
 
-  async getRule(id: string): Promise<WatcherRuleRecord | null> {
+  async getRule(id: string, workspaceId = 'ws_demo_sandbox'): Promise<WatcherRuleRecord | null> {
     const { data, error } = await this.sb
       .from('watcher_rules')
       .select('*')
       .eq('id', id)
+      .eq('workspace_id', workspaceId)
       .maybeSingle();
     if (error) throw new Error(error.message);
     return data ? this.mapRule(data) : null;
@@ -380,8 +393,7 @@ export class SupabaseWatcherRepository implements WatcherRepository {
     const t0 = Date.now();
     const verticals: Vertical[] =
       spec.verticals.length > 0 ? spec.verticals : ['healthcare', 'tech_infra', 'public_infra'];
-    const statuses: WindowStatus[] =
-      spec.statuses.length > 0 ? spec.statuses : ['open', 'closing'];
+    const statuses: WindowStatus[] = spec.statuses.length > 0 ? spec.statuses : ['open', 'closing'];
 
     const { data, error } = await this.sb
       .from('buying_windows')
@@ -419,7 +431,9 @@ export class SupabaseWatcherRepository implements WatcherRepository {
     }
 
     const allowedStates = new Set(spec.states.map((s) => s.trim().toUpperCase()).filter(Boolean));
-    const allowedTypes = new Set(spec.signalTypes.map((s) => s.trim().toLowerCase()).filter(Boolean));
+    const allowedTypes = new Set(
+      spec.signalTypes.map((s) => s.trim().toLowerCase()).filter(Boolean)
+    );
     const keywords = spec.keywords.map((k) => k.trim().toLowerCase()).filter(Boolean);
     const nowMs = Date.now();
     const matched: WatcherMatchItem[] = [];
@@ -497,6 +511,7 @@ export class SupabaseWatcherRepository implements WatcherRepository {
   }
 
   async createRule(input: {
+    workspaceId?: string;
     name: string;
     naturalLanguagePrompt: string;
     compiledSpec: WatcherRuleSpec;
@@ -504,10 +519,12 @@ export class SupabaseWatcherRepository implements WatcherRepository {
     deliveryTarget?: string | null;
   }): Promise<{ rule: WatcherRuleRecord; evaluation: WatcherEvaluationResult }> {
     const id = `wch_${crypto.randomBytes(8).toString('hex')}`;
+    const workspaceId = input.workspaceId ?? 'ws_demo_sandbox';
     const evaluation = await this.evaluateRuleSpec(input.compiledSpec, 25);
 
     const { error } = await this.sb.from('watcher_rules').insert({
       id,
+      workspace_id: workspaceId,
       name: input.name.trim(),
       natural_language_prompt: input.naturalLanguagePrompt.trim(),
       compiled_spec_json: JSON.stringify(input.compiledSpec),
@@ -519,40 +536,52 @@ export class SupabaseWatcherRepository implements WatcherRepository {
     });
     if (error) throw new Error(error.message);
 
-    const rule = await this.getRule(id);
+    const rule = await this.getRule(id, workspaceId);
     if (!rule) throw new Error(`Failed to reload newly created watcher '${id}'.`);
     return { rule, evaluation };
   }
 
-  async toggleRule(id: string, isActive: boolean): Promise<WatcherRuleRecord | null> {
+  async toggleRule(
+    id: string,
+    isActive: boolean,
+    workspaceId = 'ws_demo_sandbox'
+  ): Promise<WatcherRuleRecord | null> {
     const { error } = await this.sb
       .from('watcher_rules')
       .update({ is_active: isActive ? 1 : 0 })
-      .eq('id', id);
+      .eq('id', id)
+      .eq('workspace_id', workspaceId);
     if (error) throw new Error(error.message);
-    return this.getRule(id);
+    return this.getRule(id, workspaceId);
   }
 
-  async deleteRule(id: string): Promise<boolean> {
-    const { data, error } = await this.sb.from('watcher_rules').delete().eq('id', id).select('id');
+  async deleteRule(id: string, workspaceId = 'ws_demo_sandbox'): Promise<boolean> {
+    const { data, error } = await this.sb
+      .from('watcher_rules')
+      .delete()
+      .eq('id', id)
+      .eq('workspace_id', workspaceId)
+      .select('id');
     if (error) throw new Error(error.message);
     return (data?.length ?? 0) > 0;
   }
 
   async refreshRuleMatchCount(
-    id: string
+    id: string,
+    workspaceId = 'ws_demo_sandbox'
   ): Promise<{ rule: WatcherRuleRecord; evaluation: WatcherEvaluationResult } | null> {
-    const existing = await this.getRule(id);
+    const existing = await this.getRule(id, workspaceId);
     if (!existing) return null;
     const evaluation = await this.evaluateRuleSpec(existing.compiledSpec, 25);
 
     const { error } = await this.sb
       .from('watcher_rules')
       .update({ match_count: evaluation.totalMatches, last_evaluated_at: evaluation.evaluatedAt })
-      .eq('id', id);
+      .eq('id', id)
+      .eq('workspace_id', workspaceId);
     if (error) throw new Error(error.message);
 
-    const updated = await this.getRule(id);
+    const updated = await this.getRule(id, workspaceId);
     if (!updated) return null;
     return { rule: updated, evaluation };
   }
