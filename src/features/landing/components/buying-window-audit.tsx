@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { Icons } from '@/components/icons';
@@ -45,7 +45,7 @@ export function BuyingWindowAudit({ initialAudit }: BuyingWindowAuditProps) {
     }
   });
 
-  function handleAuditSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleAuditSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!urlInput.trim()) {
       setErrorMessage('Paste a company URL or domain such as cardlewicktruck.com.');

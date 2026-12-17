@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useId, useState } from 'react';
+import { type SubmitEvent, useId, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { WorkspaceNav } from '@/components/workspace-nav';
@@ -85,7 +85,7 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
     }
   }
 
-  function onSubmitCompile(e: FormEvent<HTMLFormElement>) {
+  function onSubmitCompile(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     void handleCompile(prompt);
   }

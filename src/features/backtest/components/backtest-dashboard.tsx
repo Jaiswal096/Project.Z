@@ -6,8 +6,9 @@ import { WorkspaceNav } from '@/components/workspace-nav';
 import {
   Bar,
   BarChart,
+  type BarShapeProps,
   CartesianGrid,
-  Cell,
+  Rectangle,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -31,6 +32,19 @@ function formatUsd(value: number): string {
     currency: 'USD',
     maximumFractionDigits: 0
   }).format(value);
+}
+
+function renderBacktestBarShape(barProps: BarShapeProps) {
+  return (
+    <Rectangle
+      x={barProps.x}
+      y={barProps.y}
+      width={barProps.width}
+      height={barProps.height}
+      radius={[6, 6, 0, 0]}
+      fill={(barProps.payload as { fill?: string } | undefined)?.fill ?? 'var(--primary)'}
+    />
+  );
 }
 
 export function BacktestDashboard() {
@@ -83,17 +97,20 @@ export function BacktestDashboard() {
   }
 
   const res = response?.result ?? null;
-  const chartData =
-    res?.signal_breakdown.map((row) => ({
-      name: formatSignalLabel(row.signal_type),
-      signalType: row.signal_type,
-      winRatePct: Number((row.win_rate * 100).toFixed(1)),
-      lift: row.lift_vs_baseline,
-      deals: row.deals_with_signal,
-      won: row.won_with_signal
-    })) ?? [];
-
   const baselinePct = res ? Number((res.baseline_win_rate * 100).toFixed(1)) : 0;
+  const chartData =
+    res?.signal_breakdown.map((row) => {
+      const winRatePct = Number((row.win_rate * 100).toFixed(1));
+      return {
+        name: formatSignalLabel(row.signal_type),
+        signalType: row.signal_type,
+        winRatePct,
+        fill: winRatePct >= baselinePct ? 'var(--primary)' : 'var(--border)',
+        lift: row.lift_vs_baseline,
+        deals: row.deals_with_signal,
+        won: row.won_with_signal
+      };
+    }) ?? [];
 
   return (
     <div data-surface='editorial-light' className='bg-background text-foreground min-h-screen'>
@@ -323,16 +340,12 @@ export function BacktestDashboard() {
                             fontSize: 11
                           }}
                         />
-                        <Bar dataKey='winRatePct' radius={[6, 6, 0, 0]} maxBarSize={44}>
-                          {chartData.map((entry) => (
-                            <Cell
-                              key={entry.signalType}
-                              fill={
-                                entry.winRatePct >= baselinePct ? 'var(--primary)' : 'var(--border)'
-                              }
-                            />
-                          ))}
-                        </Bar>
+                        <Bar
+                          dataKey='winRatePct'
+                          radius={[6, 6, 0, 0]}
+                          maxBarSize={44}
+                          shape={renderBacktestBarShape}
+                        />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

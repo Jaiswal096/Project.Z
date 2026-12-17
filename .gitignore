@@ -50,9 +50,8 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
-data/*.db
-data/*.db-wal
-data/*.db-shm
+data/*.db*
+data/dispatched_windows.json
 pipeline/.venv/
 pipeline/__pycache__/
 pipeline/.pytest_cache/
