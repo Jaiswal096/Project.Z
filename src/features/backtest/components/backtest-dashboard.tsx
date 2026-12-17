@@ -158,7 +158,7 @@ export function BacktestDashboard() {
                 onClick={() => void handleRunSample()}
                 className='bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 font-mono text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60'
               >
-                {loading ? 'Running scikit-learn evaluator...' : 'Run 60-Deal Sample Backtest →'}
+                {loading ? 'Evaluating historical lift...' : 'Run 60-Deal Sample Backtest →'}
               </button>
             </div>
           </div>
@@ -219,7 +219,7 @@ export function BacktestDashboard() {
             </p>
             <p className='text-muted-foreground mx-auto mt-2 max-w-md text-sm'>
               Click <strong>Run 60-Deal Sample Backtest</strong> to evaluate a grounded CRM dataset
-              against your live SQLite signal graph, or upload any CSV with columns{' '}
+              against the Live Signal Graph, or upload any CSV with columns{' '}
               <code>company_name, outcome, close_date, deal_value</code>.
             </p>
           </div>

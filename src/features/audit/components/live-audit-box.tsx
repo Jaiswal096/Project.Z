@@ -239,9 +239,10 @@ export function LiveAuditBox() {
                         : `${(audit.meta.latencyMs / 1000).toFixed(1)}s`}
                     </span>
                     <span className='border-border bg-card/80 text-foreground rounded-full border px-2.5 py-0.5 font-mono text-[11px] tabular-nums'>
-                      {audit.meta.extractionMode === 'gemini-2.5-flash'
-                        ? `Gemini 2.5 Flash · ${(audit.meta.latencyMs / 1000).toFixed(1)}s`
-                        : `Deterministic · ${audit.meta.latencyMs}ms`}
+                      {audit.meta.extractionMode === 'signalledger-ai' ||
+                      audit.meta.extractionMode === 'gemini-2.5-flash'
+                        ? `SignalLedger AI · ${(audit.meta.latencyMs / 1000).toFixed(1)}s`
+                        : `Verified Signal Engine · ${audit.meta.latencyMs}ms`}
                     </span>
                   </div>
 
@@ -326,8 +327,8 @@ export function LiveAuditBox() {
               </div>
             ) : (
               <div className='glass-card text-muted-foreground rounded-xl p-6 text-center text-sm'>
-                No active buying windows found yet in <code>data/local.db</code>. Run{' '}
-                <code>pipeline/ingest.py</code> and <code>pipeline/engine.py</code> to seed records.
+                No active buying windows matched yet in the Live Signal Graph. Try another domain or
+                explore all open accounts in your workspace.
               </div>
             )}
 

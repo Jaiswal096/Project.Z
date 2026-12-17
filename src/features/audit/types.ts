@@ -18,7 +18,7 @@ export interface AuditResponse {
   icp: ExtractedIcp;
   matches: AuditMatchItem[];
   meta: {
-    extractionMode: 'gemini-2.5-flash' | 'deterministic-fallback' | string;
+    extractionMode: 'signalledger-ai' | 'signalledger-heuristic' | string;
     scrapeStatus: 'fetched' | 'fallback_domain_only' | string;
     latencyMs: number;
     cached?: boolean;

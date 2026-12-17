@@ -20,7 +20,7 @@ interface RoiLever {
 export interface ExecutiveBriefPayload {
   briefId: string;
   generatedAt: string;
-  generationMode: 'gemini-2.5-flash' | 'deterministic-v1';
+  generationMode: 'signalledger-ai' | 'structured-model';
   latencyMs: number;
   sellerContext: {
     sellerName: string;
@@ -207,7 +207,7 @@ function synthesizeDeterministicBrief(
   const base: Omit<ExecutiveBriefPayload, 'markdown'> = {
     briefId: `brf_${company.id.slice(-8)}_${Date.now().toString(36)}`,
     generatedAt: new Date().toISOString(),
-    generationMode: 'deterministic-v1',
+    generationMode: 'structured-model',
     latencyMs: Date.now() - startedAt,
     sellerContext: { sellerName, sellerOffering },
     account: {
@@ -304,7 +304,7 @@ async function synthesizeGeminiBrief(
     const base: Omit<ExecutiveBriefPayload, 'markdown'> = {
       briefId: `brf_${dossier.company.id.slice(-8)}_${Date.now().toString(36)}`,
       generatedAt: new Date().toISOString(),
-      generationMode: 'gemini-2.5-flash',
+      generationMode: 'signalledger-ai',
       latencyMs: Date.now() - startedAt,
       sellerContext: { sellerName, sellerOffering },
       account: {

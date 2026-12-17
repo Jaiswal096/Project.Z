@@ -173,7 +173,7 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
         setRuleName(rule.name);
         setCompiledSpec(rule.compiledSpec);
         setPreviewEval(evaluation);
-        setCompilerMode('saved-rule-reeval');
+        setCompilerMode('Live Signal Graph');
         toast.success(`Re-evaluated "${rule.name}" · ${evaluation.totalMatches} matches`);
       }
     } catch {
@@ -282,10 +282,15 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
             <div className='glass-card rounded-2xl border-primary/40 p-5 lg:col-span-5'>
               <div className='flex items-center justify-between'>
                 <span className='font-mono text-[11px] font-semibold uppercase tracking-wider text-foreground'>
-                  Compiled Deterministic AST
+                  Compiled Signal Criteria
                 </span>
                 <span className='rounded bg-secondary px-2 py-0.5 font-mono text-[10px] text-muted-foreground'>
-                  {compilerMode} · {previewEval.latencyMs}ms
+                  {compilerMode === 'signalledger-ai' || compilerMode === 'gemini-2.5-flash'
+                    ? 'SignalLedger AI'
+                    : compilerMode === 'structured-rules' || compilerMode === 'deterministic-nlp'
+                      ? 'Structured Rules'
+                      : (compilerMode ?? 'Live Signal Graph')}{' '}
+                  · {previewEval.latencyMs}ms
                 </span>
               </div>
 

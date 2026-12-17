@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
     const runSample = request.nextUrl.searchParams.get('runSample') === 'true';
     if (!runSample) {
       return NextResponse.json({
-        engine: WORKER_URL ? 'fastapi-or-ts-serverless' : 'ts-serverless-native',
+        engine: 'signal-engine',
         sampleAvailable: true,
         requiredColumns: ['company_name', 'outcome', 'close_date', 'deal_value']
       });
@@ -70,14 +70,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       mode: 'sample',
       result,
-      meta: { executionMode: 'ts-serverless-native', totalLatencyMs: Date.now() - t0 }
+      meta: { executionMode: 'signal-engine', totalLatencyMs: Date.now() - t0 }
     });
   } catch (error) {
     console.error('[GET /api/backtest] Error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Sample backtest failed.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Sample backtest failed.' }, { status: 500 });
   }
 }
 
@@ -165,27 +162,31 @@ export async function POST(request: NextRequest) {
     if (warm.ok) return NextResponse.json(warm.data);
     if (warm.clientError) {
       return NextResponse.json(
-        { error: warm.clientError.message },
+        { error: 'Invalid CSV format or backtest parameters.' },
         { status: warm.clientError.status }
       );
     }
 
-    // 2. Native Pure-TypeScript Serverless Backtester (Vercel + Supabase Ready)
+    // 2. Native Pure-TypeScript Serverless Backtester
     const result = await runTsBacktest({ useSample, csvText, minLeadDays, maxLeadDays });
 
     return NextResponse.json({
       mode: useSample ? 'sample' : 'upload',
       result,
       meta: {
-        executionMode: 'ts-serverless-native',
+        executionMode: 'signal-engine',
         totalLatencyMs: Date.now() - t0
       }
     });
   } catch (error) {
     console.error('[POST /api/backtest] Error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Backtest execution failed.' },
-      { status: 500 }
-    );
+    if (
+      error instanceof Error &&
+      (error.message.startsWith('CSV must include headers') ||
+        error.message.startsWith('No valid CRM deals'))
+    ) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    return NextResponse.json({ error: 'Backtest execution failed.' }, { status: 500 });
   }
 }

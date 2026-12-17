@@ -317,7 +317,7 @@ export async function POST(request: NextRequest) {
       const evaluation = await repo.evaluateRuleSpec(compiled.spec, 12);
 
       return NextResponse.json({
-        compilerMode: geminiCompiled ? 'gemini-2.5-flash' : 'deterministic-nlp',
+        compilerMode: geminiCompiled ? 'signalledger-ai' : 'structured-rules',
         suggestedName: compiled.suggestedName,
         spec: compiled.spec,
         evaluation

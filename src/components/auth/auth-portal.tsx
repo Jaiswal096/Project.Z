@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
+import { SiteFooter } from '@/components/site-footer';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 interface AuthPortalProps {
@@ -27,9 +28,11 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
   const safeNext = sanitizeRelativeNext(nextPath);
   const emailId = useId();
   const passwordId = useId();
+  const consentId = useId();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialError ?? null);
@@ -42,6 +45,13 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
     const cleanEmail = email.trim();
     if (!cleanEmail || password.length < 6) {
       const msg = 'Enter a valid work email and password (at least 6 characters).';
+      setErrorMessage(msg);
+      toast.error(msg);
+      return;
+    }
+
+    if (!isLogin && !acceptedTerms) {
+      const msg = 'Please agree to the Terms of Service and Privacy Policy to continue.';
       setErrorMessage(msg);
       toast.error(msg);
       return;
@@ -172,7 +182,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
           <p className='text-muted-foreground mt-2 text-xs leading-relaxed'>
             {isLogin
               ? 'Sign in with your work account to manage BYOS watchers, private CRM backtests, and account dossiers.'
-              : 'Signing up automatically provisions a dedicated Postgres workspace isolated by row-level security.'}
+              : 'Signing up automatically provisions a dedicated private workspace isolated by multi-tenant access controls.'}
           </p>
 
           {confirmationEmail && (
@@ -230,6 +240,34 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
               />
             </div>
 
+            {!isLogin && (
+              <label
+                htmlFor={consentId}
+                className='text-muted-foreground flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed'
+              >
+                <input
+                  id={consentId}
+                  type='checkbox'
+                  required
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  disabled={submitting || demoLoading}
+                  className='accent-primary mt-0.5 size-3.5 shrink-0 rounded'
+                />
+                <span>
+                  By creating an account, you agree to SignalLedger&apos;s{' '}
+                  <Link href='/legal/terms' className='text-foreground font-medium underline'>
+                    Terms of Service
+                  </Link>{' '}
+                  and{' '}
+                  <Link href='/legal/privacy' className='text-foreground font-medium underline'>
+                    Privacy Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+            )}
+
             <button
               type='submit'
               disabled={submitting || demoLoading}
@@ -272,9 +310,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
         </motion.div>
       </main>
 
-      <footer className='text-muted-foreground relative z-10 py-6 text-center font-mono text-[11px]'>
-        Verified signal intelligence · Zero-leakage multi-tenant Postgres RLS
-      </footer>
+      <SiteFooter compact />
     </div>
   );
 }

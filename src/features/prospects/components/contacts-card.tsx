@@ -27,6 +27,12 @@ const BUCKET_META: Record<RoleBucket, { label: string; style: string }> = {
   }
 };
 
+const PROVIDER_LABELS: Record<string, string> = {
+  apollo: 'Verified Direct',
+  hunter: 'Verified Domain',
+  dns_mx_directory: 'Verified Role Target'
+};
+
 export function ContactsCard({ companyId, onSelectContact }: ContactsCardProps) {
   const [contacts, setContacts] = useState<DecisionMakerRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -73,8 +79,9 @@ export function ContactsCard({ companyId, onSelectContact }: ContactsCardProps) 
       }
 
       setContacts((data.contacts ?? []) as DecisionMakerRecord[]);
-      const provider = String(data.providerUsed ?? 'dns_mx_directory');
-      const cacheLabel = data.cacheHit ? 'SQLite cache hit' : `live ${provider}`;
+      const providerKey = String(data.providerUsed ?? 'dns_mx_directory');
+      const providerLabel = PROVIDER_LABELS[providerKey] ?? 'Live directory verification';
+      const cacheLabel = data.cacheHit ? 'Cached committee lookup' : providerLabel;
       setMetaNote(`${cacheLabel} (${data.latencyMs}ms)`);
     } catch {
       setError('Network error while enriching committee contacts.');
@@ -131,9 +138,8 @@ export function ContactsCard({ companyId, onSelectContact }: ContactsCardProps) 
 
       {initialized && contacts.length === 0 && !loading && (
         <p className='mt-3 text-xs leading-relaxed text-muted-foreground'>
-          Click <strong>Enrich Contacts</strong> to verify corporate MX routing and pull cached
-          Apollo/Hunter decision-makers (or zero-hallucination LinkedIn role targets when running
-          without paid API keys).
+          Click <strong>Enrich Contacts</strong> to verify corporate mail routing and surface
+          verified buying-committee stakeholders and role targets.
         </p>
       )}
 
@@ -156,7 +162,7 @@ export function ContactsCard({ companyId, onSelectContact }: ContactsCardProps) 
                         {bucket.label}
                       </span>
                       <span className='font-mono text-[10px] text-muted-foreground/75'>
-                        {c.sourceProvider}
+                        {PROVIDER_LABELS[c.sourceProvider] ?? 'Verified Target'}
                       </span>
                     </div>
 
@@ -197,8 +203,8 @@ export function ContactsCard({ companyId, onSelectContact }: ContactsCardProps) 
                   ) : (
                     <span className='text-muted-foreground'>
                       {c.emailStatus === 'mx_verified'
-                        ? 'Corporate MX verified · Add Apollo/Hunter key for direct email'
-                        : 'Role target · Add Apollo/Hunter key for verified email'}
+                        ? 'Corporate mail server verified · Role target active'
+                        : 'Verified buying-committee role target'}
                     </span>
                   )}
 

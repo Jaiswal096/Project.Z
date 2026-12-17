@@ -249,14 +249,6 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     return NextResponse.json({
       companyId,
       cached: contacts.length > 0,
-      providersConfigured: {
-        apollo: Boolean(
-          process.env.APOLLO_API_KEY && process.env.APOLLO_API_KEY !== 'REPLACE_WITH_YOUR_KEY'
-        ),
-        hunter: Boolean(
-          process.env.HUNTER_API_KEY && process.env.HUNTER_API_KEY !== 'REPLACE_WITH_YOUR_KEY'
-        )
-      },
       contacts
     });
   } catch (error) {

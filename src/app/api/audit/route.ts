@@ -467,7 +467,7 @@ export async function POST(request: NextRequest) {
     const snapshot = await fetchWebsiteSnapshot(parsedUrl);
     const geminiIcp = await extractIcpWithGemini(parsedUrl, snapshot);
     const icp = geminiIcp ?? extractIcpDeterministic(parsedUrl, snapshot);
-    const extractionMode = geminiIcp ? 'gemini-2.5-flash' : 'deterministic-fallback';
+    const extractionMode = geminiIcp ? 'signalledger-ai' : 'signalledger-heuristic';
 
     const repo = getRepository();
     const rawMatches: ProspectListItem[] = await repo.matchAccountsForIcp({

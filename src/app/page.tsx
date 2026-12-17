@@ -5,6 +5,7 @@ import { LiveAuditBox } from '@/features/audit/components/live-audit-box';
 import { SignalAccountCard } from '@/features/audit/components/signal-account-card';
 import { VERTICAL_LABELS } from '@/features/audit/types';
 import { SmoothScroll } from '@/components/smooth-scroll';
+import { SiteFooter } from '@/components/site-footer';
 import { BlurFade } from '@/components/ui/blur-fade';
 import { NumberTicker } from '@/components/ui/number-ticker';
 
@@ -132,7 +133,7 @@ export default async function LandingPage() {
                   <span className='bg-signal-active size-1.5 rounded-full' />
                   <span>
                     {totalSignals.toLocaleString()} verified public records ·{' '}
-                    {totalOpenWindows.toLocaleString()} open buying windows · FastMCP ready
+                    {totalOpenWindows.toLocaleString()} open buying windows · Live Signal Graph
                   </span>
                 </div>
               </BlurFade>
@@ -188,7 +189,7 @@ export default async function LandingPage() {
                   />
                 </p>
                 <p className='text-muted-foreground mt-0.5 text-xs'>
-                  3-tier deterministic + fuzzy graph
+                  3-tier entity resolution graph
                 </p>
               </div>
               <div className='px-6 py-5'>
@@ -203,7 +204,7 @@ export default async function LandingPage() {
                   />
                 </p>
                 <p className='text-muted-foreground mt-0.5 text-xs'>
-                  100% source_url &amp; SHA-256 verified
+                  100% primary-source &amp; SHA-256 verified
                 </p>
               </div>
               <div className='px-6 py-5'>
@@ -223,11 +224,11 @@ export default async function LandingPage() {
               </div>
               <div className='px-6 py-5'>
                 <p className='text-muted-foreground font-mono text-[11px] tracking-wider uppercase'>
-                  Agent Distribution
+                  Revenue Workflow Sync
                 </p>
-                <p className='text-foreground mt-1 font-mono text-2xl font-semibold'>MCP + API</p>
+                <p className='text-foreground mt-1 font-mono text-2xl font-semibold'>AI + API</p>
                 <p className='text-muted-foreground mt-0.5 text-xs'>
-                  FastMCP server &amp; CRM lift backtester
+                  Agent connectors &amp; CRM lift backtester
                 </p>
               </div>
             </div>
@@ -238,14 +239,14 @@ export default async function LandingPage() {
             <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-end'>
               <div>
                 <p className='text-muted-foreground font-mono text-xs font-medium tracking-wider uppercase'>
-                  Live From Local Graph
+                  Verified Public Records
                 </p>
                 <h2 className='text-foreground mt-2 text-2xl font-semibold tracking-tight sm:text-3xl'>
                   Dated records. One verified reason to buy.
                 </h2>
                 <p className='text-muted-foreground mt-2 max-w-xl text-sm'>
-                  Zero fictional demos. Every card below is pulled live from your SQLite repository
-                  with direct links to FDA, ClinicalTrials.gov, USASpending, GitHub, and DNS
+                  Zero fictional demos. Every card below is pulled live from the SignalLedger Signal
+                  Graph with direct links to FDA, ClinicalTrials.gov, USASpending, GitHub, and DNS
                   sources.
                 </p>
               </div>
@@ -266,8 +267,8 @@ export default async function LandingPage() {
               </div>
             ) : (
               <div className='border-border bg-card text-muted-foreground mt-8 rounded-xl border p-8 text-center text-sm'>
-                No active buying windows in <code>data/local.db</code> yet. Run{' '}
-                <code>pipeline/ingest.py</code> followed by <code>pipeline/engine.py</code>.
+                No active buying windows indexed yet in the Live Signal Graph. Open your workspace
+                to refresh signal monitors.
               </div>
             )}
           </section>
@@ -373,8 +374,8 @@ export default async function LandingPage() {
                   <ul className='text-foreground/90 mt-4 space-y-2.5 text-sm'>
                     <li>• Free 60-second live URL audit on page one</li>
                     <li>• Quantitative CRM backtester with lift &amp; LogReg weights</li>
-                    <li>• Full reasoning traces + mandatory source_url links</li>
-                    <li>• FastMCP server &amp; API native for AI sales agents</li>
+                    <li>• Full reasoning traces + mandatory primary-source URLs</li>
+                    <li>• API &amp; agent integrations for enterprise revenue workflows</li>
                   </ul>
                 </div>
               </div>
@@ -382,29 +383,8 @@ export default async function LandingPage() {
           </section>
         </main>
 
-        {/* Editorial Footer */}
-        <footer className='border-border bg-card border-t'>
-          <div className='text-muted-foreground mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs sm:flex-row sm:px-6'>
-            <p className='font-mono'>
-              SignalLedger · Local-first SQLite repository (Supabase-ready)
-            </p>
-            <div className='flex items-center gap-5 font-mono'>
-              <Link href='/dashboard/prospects' className='hover:text-foreground'>
-                Prospects
-              </Link>
-              <Link href='/dashboard/backtest' className='hover:text-foreground'>
-                Backtester
-              </Link>
-              <Link
-                href='/api/prospects?pageSize=5'
-                prefetch={false}
-                className='hover:text-foreground'
-              >
-                JSON API
-              </Link>
-            </div>
-          </div>
-        </footer>
+        {/* Glassy Editorial Legal & Trust Footer */}
+        <SiteFooter />
       </div>
     </SmoothScroll>
   );

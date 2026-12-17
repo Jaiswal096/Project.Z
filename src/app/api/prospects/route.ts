@@ -65,9 +65,6 @@ export async function GET(request: NextRequest) {
     );
   } catch (error) {
     console.error('[GET /api/prospects] Error:', error);
-    return NextResponse.json(
-      { error: 'Failed to query buying windows from local repository.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to load buying windows.' }, { status: 500 });
   }
 }

@@ -12,6 +12,9 @@ const PUBLIC_PATHS = [
   '/',
   '/login',
   '/signup',
+  '/legal',
+  '/security',
+  '/robots.txt',
   '/auth/callback',
   '/api/health',
   '/api/audit',
@@ -89,26 +92,22 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
 
   // 2. Local Development Auth Bypass (strictly disabled when NODE_ENV === 'production')
   if (authMode.isLocalDevBypass) {
-    response.headers.set('x-auth-mode', 'local-dev-bypass');
     return response;
   }
 
   const hasDemoCookie = request.cookies.get(DEMO_SANDBOX_COOKIE)?.value === '1';
 
-  // 3. Authenticated Supabase session takes priority cleanly even during showcase mode
+  // 3. Authenticated session takes priority cleanly even during showcase mode
   if (isAuthenticated) {
-    response.headers.set('x-auth-mode', 'supabase-auth');
     return response;
   }
 
   // 4. 1-Click Demo Sandbox cookie or explicit Vercel showcase env
   if (hasDemoCookie) {
-    response.headers.set('x-auth-mode', 'demo-sandbox');
     return response;
   }
 
   if (authMode.isShowcaseDemo) {
-    response.headers.set('x-auth-mode', 'demo-showcase');
     return response;
   }
 

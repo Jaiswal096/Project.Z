@@ -114,7 +114,7 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                 rel='noreferrer'
                 className='border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground hidden rounded-lg border px-2.5 py-1.5 sm:inline-block'
               >
-                JSON ↗
+                Export Dossier ↗
               </a>
               <button
                 type='button'
@@ -510,7 +510,7 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                   <div className='mt-5 space-y-4'>
                     <p className='text-muted-foreground text-xs leading-relaxed'>
                       Full enterprise audit log proving zero hallucinated dates or records. Every
-                      prediction stores its model version, exact input IDs, and deterministic or LLM
+                      prediction stores its model version, exact input IDs, and SignalLedger AI
                       reasoning chain.
                     </p>
 
