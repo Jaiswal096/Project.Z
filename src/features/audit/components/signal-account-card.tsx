@@ -1,13 +1,23 @@
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
-import type { ProspectListItem } from '@/lib/db/types';
+import { toast } from 'sonner';
+import type { AuditMatchItem } from '../types';
 import { formatShortMonospaceDate, formatSignalLabel, VERTICAL_LABELS } from '../types';
 
 interface SignalAccountCardProps {
-  item: ProspectListItem;
+  item: AuditMatchItem;
   rank?: number;
 }
 
-function getStatusStyles(status: ProspectListItem['activeWindow']['status']) {
+const VERTICAL_PILL_CLASSES: Record<AuditMatchItem['company']['vertical'], string> = {
+  healthcare: 'vertical-pill-healthcare',
+  tech_infra: 'vertical-pill-tech_infra',
+  public_infra: 'vertical-pill-public_infra'
+};
+
+function getStatusStyles(status: AuditMatchItem['activeWindow']['status']) {
   if (status === 'open') {
     return {
       dot: 'bg-signal-active',
@@ -36,11 +46,25 @@ function computeDaysLeft(closeDateIso: string): number {
 }
 
 export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
-  const { company, activeWindow, recentSignals, signalCount } = item;
+  const { company, activeWindow, recentSignals, signalCount, personalizedOpener } = item;
+  const [copiedOpener, setCopiedOpener] = useState(false);
+
   const statusUi = getStatusStyles(activeWindow.status);
   const confidencePct = Math.round(activeWindow.confidenceScore * 100);
   const daysLeft = computeDaysLeft(activeWindow.windowCloseDate);
   const location = [company.hqCity, company.hqState].filter(Boolean).join(', ');
+
+  async function handleCopyOpener() {
+    if (!personalizedOpener) return;
+    try {
+      await navigator.clipboard.writeText(personalizedOpener);
+      setCopiedOpener(true);
+      toast.success(`Cold opener copied for ${company.canonicalName}`);
+      setTimeout(() => setCopiedOpener(false), 1800);
+    } catch {
+      toast.error('Clipboard access denied');
+    }
+  }
 
   return (
     <article className='glass-card group flex w-full flex-col justify-between rounded-xl p-5'>
@@ -50,11 +74,13 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
           <div className='min-w-0'>
             <div className='flex flex-wrap items-center gap-2'>
               {typeof rank === 'number' && (
-                <span className='text-muted-foreground/75 font-mono text-[11px] font-medium'>
+                <span className='text-muted-foreground/75 font-mono text-[11px] font-medium tabular-nums'>
                   0{rank}
                 </span>
               )}
-              <span className='border-border bg-muted text-muted-foreground inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] tracking-wider uppercase'>
+              <span
+                className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] tracking-wider uppercase ${VERTICAL_PILL_CLASSES[company.vertical]}`}
+              >
                 {VERTICAL_LABELS[company.vertical]}
               </span>
             </div>
@@ -62,6 +88,7 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
             <h3 className='text-foreground mt-2 truncate text-base font-semibold tracking-tight'>
               <Link
                 href={`/dashboard/prospects/${encodeURIComponent(company.id)}`}
+                prefetch={true}
                 className='hover:underline'
               >
                 {company.canonicalName}
@@ -81,7 +108,7 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
               <span className={`h-1.5 w-1.5 rounded-full ${statusUi.dot}`} />
               {statusUi.label}
             </span>
-            <span className='text-muted-foreground font-mono text-[11px]'>
+            <span className='text-muted-foreground font-mono text-[11px] tabular-nums'>
               {confidencePct}% conf · {daysLeft}d left
             </span>
           </div>
@@ -98,7 +125,7 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
         {/* Chronological Evidence Chain */}
         <div className='mt-4'>
           <div className='mb-2 flex items-center justify-between'>
-            <span className='text-muted-foreground font-mono text-[10px] font-medium tracking-wider uppercase'>
+            <span className='text-muted-foreground font-mono text-[10px] font-medium tracking-wider uppercase tabular-nums'>
               Verified Records ({signalCount})
             </span>
             <span className='text-muted-foreground/75 font-mono text-[10px]'>Source-linked</span>
@@ -109,7 +136,7 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
               <li key={sig.id} className='relative'>
                 <span className='border-border bg-card absolute top-1.5 -left-[18px] size-2 rounded-full border' />
                 <div className='flex flex-wrap items-center gap-1.5'>
-                  <span className='border-border/90 bg-background/90 text-foreground rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide'>
+                  <span className='border-border/90 bg-background/90 text-foreground rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide tabular-nums'>
                     {formatShortMonospaceDate(sig.eventDate)}
                   </span>
                   <span className='text-muted-foreground font-mono text-[10px] tracking-wide uppercase'>
@@ -129,6 +156,26 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
             ))}
           </ol>
         </div>
+
+        {personalizedOpener && (
+          <div className='border-border/70 bg-card/80 mt-4 rounded-lg border p-3'>
+            <div className='flex items-center justify-between gap-2'>
+              <span className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                Ready-to-Send Cold Opener
+              </span>
+              <button
+                type='button'
+                onClick={() => void handleCopyOpener()}
+                className='border-border bg-background text-foreground hover:border-primary cursor-pointer rounded border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors'
+              >
+                {copiedOpener ? 'Copied ✓' : 'Copy Cold Opener'}
+              </button>
+            </div>
+            <p className='text-secondary-foreground mt-1.5 line-clamp-3 text-xs leading-relaxed'>
+              {personalizedOpener}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Card Footer: Decision Makers & Dossier Link */}
@@ -146,6 +193,7 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
 
         <Link
           href={`/dashboard/prospects/${encodeURIComponent(company.id)}`}
+          prefetch={true}
           className='text-foreground hover:text-muted-foreground shrink-0 font-mono text-xs font-medium transition-colors'
         >
           Dossier →

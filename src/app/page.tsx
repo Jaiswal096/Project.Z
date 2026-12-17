@@ -54,8 +54,12 @@ export default async function LandingPage() {
     <SmoothScroll>
       <div
         data-surface='editorial-light'
-        className='bg-background text-foreground selection:bg-primary selection:text-primary-foreground min-h-screen antialiased'
+        className='bg-background text-foreground selection:bg-primary selection:text-primary-foreground relative min-h-screen antialiased'
       >
+        <div
+          aria-hidden='true'
+          className='bg-acrylic-noise pointer-events-none fixed inset-0 z-0 opacity-[0.025]'
+        />
         {/* Top Editorial Navigation */}
         <header className='border-border/70 bg-background/80 sticky top-0 z-30 border-b backdrop-blur-xl'>
           <div className='mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6'>
@@ -124,7 +128,7 @@ export default async function LandingPage() {
                 offset={8}
                 transition={{ duration: 0.38, delay: 0.02, ease: [0.22, 1, 0.36, 1] }}
               >
-                <div className='glass-card text-secondary-foreground inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[11px]'>
+                <div className='glass-card text-secondary-foreground inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[11px] tabular-nums'>
                   <span className='bg-signal-active size-1.5 rounded-full' />
                   <span>
                     {totalSignals.toLocaleString()} verified public records ·{' '}
@@ -177,8 +181,11 @@ export default async function LandingPage() {
                 <p className='text-muted-foreground font-mono text-[11px] tracking-wider uppercase'>
                   Resolved Entities
                 </p>
-                <p className='text-foreground mt-1 font-mono text-2xl font-semibold'>
-                  <NumberTicker value={totalCompanies} className='text-foreground tracking-tight' />
+                <p className='text-foreground mt-1 font-mono text-2xl font-semibold tabular-nums'>
+                  <NumberTicker
+                    value={totalCompanies}
+                    className='text-foreground tracking-tight tabular-nums'
+                  />
                 </p>
                 <p className='text-muted-foreground mt-0.5 text-xs'>
                   3-tier deterministic + fuzzy graph
@@ -188,11 +195,11 @@ export default async function LandingPage() {
                 <p className='text-muted-foreground font-mono text-[11px] tracking-wider uppercase'>
                   Dated Records
                 </p>
-                <p className='text-foreground mt-1 font-mono text-2xl font-semibold'>
+                <p className='text-foreground mt-1 font-mono text-2xl font-semibold tabular-nums'>
                   <NumberTicker
                     value={totalSignals}
                     delay={0.08}
-                    className='text-foreground tracking-tight'
+                    className='text-foreground tracking-tight tabular-nums'
                   />
                 </p>
                 <p className='text-muted-foreground mt-0.5 text-xs'>

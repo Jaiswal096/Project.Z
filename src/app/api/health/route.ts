@@ -20,26 +20,33 @@ export async function GET() {
       { companies: 0, signals: 0, openWindows: 0 }
     );
 
-    return NextResponse.json({
-      status: 'ok',
-      backend,
-      latencyMs: Date.now() - startedAt,
-      capabilities: {
-        geminiConfigured: Boolean(
-          process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'REPLACE_WITH_YOUR_KEY'
-        ),
-        apolloConfigured: Boolean(
-          process.env.APOLLO_API_KEY && process.env.APOLLO_API_KEY !== 'REPLACE_WITH_YOUR_KEY'
-        ),
-        hunterConfigured: Boolean(
-          process.env.HUNTER_API_KEY && process.env.HUNTER_API_KEY !== 'REPLACE_WITH_YOUR_KEY'
-        ),
-        showcaseDemoMode: process.env.DEMO_SHOWCASE_MODE === 'true'
+    return NextResponse.json(
+      {
+        status: 'ok',
+        backend,
+        latencyMs: Date.now() - startedAt,
+        capabilities: {
+          geminiConfigured: Boolean(
+            process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'REPLACE_WITH_YOUR_KEY'
+          ),
+          apolloConfigured: Boolean(
+            process.env.APOLLO_API_KEY && process.env.APOLLO_API_KEY !== 'REPLACE_WITH_YOUR_KEY'
+          ),
+          hunterConfigured: Boolean(
+            process.env.HUNTER_API_KEY && process.env.HUNTER_API_KEY !== 'REPLACE_WITH_YOUR_KEY'
+          ),
+          showcaseDemoMode: process.env.DEMO_SHOWCASE_MODE === 'true'
+        },
+        totals,
+        verticals: stats,
+        timestamp: new Date().toISOString()
       },
-      totals,
-      verticals: stats,
-      timestamp: new Date().toISOString()
-    });
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300'
+        }
+      }
+    );
   } catch (error) {
     console.error('[GET /api/health] Unhealthy:', error);
     return NextResponse.json(

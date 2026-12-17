@@ -12,6 +12,7 @@ import {
 import type { AccountDossierResponse } from '../queries';
 import { ContactsCard } from './contacts-card';
 import { ExecutiveBriefPanel } from './executive-brief-panel';
+import type { Vertical } from '@/lib/db/types';
 
 interface AccountDossierViewProps {
   dossier: AccountDossierResponse;
@@ -50,6 +51,24 @@ function buildRoleOutreachDraft(
   ].join('\n');
 
   return { subject, body };
+}
+
+function extractSourceHost(sourceUrl: string): string {
+  try {
+    return new URL(sourceUrl).hostname.replace(/^www\./, '');
+  } catch {
+    return 'primary-record';
+  }
+}
+
+const VERTICAL_PILL_CLASSES = {
+  healthcare: 'vertical-pill-healthcare',
+  tech_infra: 'vertical-pill-tech_infra',
+  public_infra: 'vertical-pill-public_infra'
+} as const;
+
+function getSignalCategoryStyle(vertical: Vertical): string {
+  return VERTICAL_PILL_CLASSES[vertical];
 }
 
 export function AccountDossierView({ dossier }: AccountDossierViewProps) {
@@ -110,11 +129,13 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
 
         <main className='mx-auto max-w-7xl px-4 py-8 sm:px-6'>
           {/* Account Header Card */}
-          <section className='border-border bg-card rounded-2xl border p-6'>
+          <section className='glass-card rounded-2xl p-6'>
             <div className='flex flex-col justify-between gap-4 lg:flex-row lg:items-start'>
               <div>
                 <div className='flex flex-wrap items-center gap-2'>
-                  <span className='border-border bg-background text-secondary-foreground rounded border px-2 py-0.5 font-mono text-[10px] tracking-wider uppercase'>
+                  <span
+                    className={`rounded border px-2 py-0.5 font-mono text-[10px] tracking-wider uppercase ${getSignalCategoryStyle(company.vertical)}`}
+                  >
                     {VERTICAL_LABELS[company.vertical]}
                   </span>
                   {company.ueiOrEin && (
@@ -158,7 +179,7 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                     <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
                       Confidence
                     </p>
-                    <p className='text-foreground font-mono text-2xl font-semibold'>
+                    <p className='text-foreground font-mono text-2xl font-semibold tabular-nums'>
                       {Math.round(primaryWindow.confidenceScore * 100)}%
                     </p>
                   </div>
@@ -228,20 +249,20 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
 
           {/* Two-Column Core Dossier Layout */}
           <div className='mt-6 grid gap-6 lg:grid-cols-12'>
-            {/* Left 7 Columns: Chronological Evidence Timeline + Entity Resolution Aliases */}
+            {/* Left 7 Columns: Chronological Signal Evidence Rail + Entity Resolution Aliases */}
             <div className='space-y-6 lg:col-span-7'>
-              <section className='border-border bg-card rounded-2xl border p-6'>
+              <section className='glass-card rounded-2xl p-6'>
                 <div className='flex flex-wrap items-center justify-between gap-2'>
                   <div>
                     <h2 className='text-foreground text-base font-semibold tracking-tight'>
-                      Chronological Evidence Timeline
+                      Signal Evidence Rail
                     </h2>
                     <p className='text-muted-foreground mt-0.5 text-xs'>
-                      Every record is immutable and linked to its authoritative external registry.
+                      Chronological verified triggers anchored to immutable external registries.
                     </p>
                   </div>
 
-                  <label className='text-muted-foreground inline-flex cursor-pointer items-center gap-2 font-mono text-[11px]'>
+                  <label className='text-muted-foreground inline-flex cursor-pointer items-center gap-2 font-mono text-[11px] tabular-nums'>
                     <input
                       type='checkbox'
                       checked={citedOnly}
@@ -252,23 +273,28 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                   </label>
                 </div>
 
-                <ol className='border-border relative mt-6 space-y-5 border-l pl-5'>
-                  {displayedSignals.map((sig) => {
+                <ol className='border-border/90 relative mt-6 space-y-5 border-l-2 pl-6'>
+                  {displayedSignals.map((sig, idx) => {
                     const isCited = citedIdSet.has(sig.id);
+                    const sourceHost = extractSourceHost(sig.sourceUrl);
                     return (
                       <li
                         key={sig.id}
-                        className='border-border bg-background relative rounded-xl border p-4'
+                        className='border-border/80 bg-background/85 relative rounded-xl border p-4 shadow-xs transition-colors hover:bg-card'
                       >
                         <span
-                          className={`border-card absolute top-5 -left-[27px] h-3 w-3 rounded-full border-2 ${
-                            isCited ? 'bg-primary' : 'bg-muted-foreground/50'
+                          className={`ring-background absolute top-5 -left-[31px] h-3.5 w-3.5 rounded-full border-2 ring-4 ${
+                            idx === 0 && isCited
+                              ? 'border-signal-active bg-signal-active'
+                              : isCited
+                                ? 'border-primary bg-primary'
+                                : 'border-muted-foreground/50 bg-card'
                           }`}
                         />
 
                         <div className='flex flex-wrap items-center justify-between gap-2'>
                           <div className='flex flex-wrap items-center gap-2'>
-                            <span className='border-border bg-card text-foreground/90 rounded border px-2 py-0.5 font-mono text-[11px] font-semibold'>
+                            <span className='border-border bg-card text-foreground rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums'>
                               {formatShortMonospaceDate(sig.eventDate)}
                             </span>
                             <span className='text-muted-foreground font-mono text-[11px] tracking-wide uppercase'>
@@ -276,22 +302,24 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                             </span>
                             {isCited && (
                               <span className='bg-signal-active-soft text-signal-active rounded px-1.5 py-0.5 font-mono text-[10px] font-medium'>
-                                CITED
+                                CITED TRIGGER
                               </span>
                             )}
                           </div>
 
-                          <span className='text-muted-foreground/75 font-mono text-[10px]'>
-                            {sig.id}
+                          <span className='border-border bg-card text-muted-foreground rounded-full border px-2 py-0.5 font-mono text-[10px]'>
+                            {sourceHost}
                           </span>
                         </div>
 
-                        <h3 className='text-foreground mt-2 text-sm font-semibold'>{sig.title}</h3>
+                        <h3 className='text-foreground mt-2.5 text-sm font-semibold leading-snug'>
+                          {sig.title}
+                        </h3>
                         <p className='text-secondary-foreground mt-1.5 text-xs leading-relaxed'>
                           {sig.summary}
                         </p>
 
-                        <div className='border-border/70 mt-3 flex items-center justify-between border-t pt-2.5'>
+                        <div className='border-border/70 mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5'>
                           <a
                             href={sig.sourceUrl}
                             target='_blank'
@@ -300,8 +328,8 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                           >
                             Verify primary record ↗
                           </a>
-                          <span className='text-muted-foreground/75 font-mono text-[10px]'>
-                            Ingested {sig.ingestedAt.slice(0, 10)}
+                          <span className='text-muted-foreground/75 font-mono text-[10px] tabular-nums'>
+                            {sig.id} · ingested {sig.ingestedAt.slice(0, 10)}
                           </span>
                         </div>
                       </li>

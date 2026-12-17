@@ -52,7 +52,17 @@ logging.basicConfig(
 )
 logger = logging.getLogger("engine")
 
-DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_ENGINE_MODEL", "gemini-2.5-flash")
+DEFAULT_GEMINI_MODEL = os.getenv(
+    "GEMINI_ENGINE_MODEL", os.getenv("GEMINI_AUDIT_MODEL", "gemini-3.5-flash-lite")
+)
+
+FEDERAL_SIGNAL_TYPES = frozenset(
+    {
+        "federal_contract_award",
+        "federal_contract_renewal_trap",
+        "federal_contract_expiration_trap",
+    }
+)
 
 # Signal severity weights, default buying-window duration (days), and target buyer personas
 SIGNAL_METADATA: dict[str, dict] = {
@@ -187,6 +197,50 @@ def _compute_window_status(close_date: date, today: date) -> Literal["open", "cl
     return "open"
 
 
+def _extract_federal_horizon(events: list[SignalEventORM], today: date) -> date | None:
+    """
+    For public_infra / USASpending contracts, inspect raw_payload for active
+    performance `end_date` or upcoming `target_renewal_date` so ongoing awards
+    and future renewal traps never close prematurely from an older start_date.
+    """
+    horizon: date | None = None
+    for ev in events:
+        if ev.signal_type not in FEDERAL_SIGNAL_TYPES:
+            continue
+        try:
+            payload = json.loads(ev.raw_payload) if ev.raw_payload else {}
+        except (TypeError, ValueError):
+            payload = {}
+        if not isinstance(payload, dict):
+            continue
+
+        renewal_raw = payload.get("target_renewal_date")
+        if isinstance(renewal_raw, str) and len(renewal_raw) >= 10:
+            try:
+                renewal_dt = _parse_iso_date(renewal_raw)
+                if renewal_dt >= today:
+                    capped = min(renewal_dt, today + timedelta(days=365))
+                    horizon = capped if horizon is None else max(horizon, capped)
+            except ValueError:
+                pass
+
+        end_raw = payload.get("end_date")
+        if isinstance(end_raw, str) and len(end_raw) >= 10:
+            try:
+                end_dt = _parse_iso_date(end_raw)
+                if end_dt >= today:
+                    # Ongoing multi-year federal contract: keep open >= 180d from event/today
+                    active_close = max(
+                        _parse_iso_date(ev.event_date) + timedelta(days=180),
+                        min(end_dt, today + timedelta(days=180)),
+                    )
+                    horizon = active_close if horizon is None else max(horizon, active_close)
+            except ValueError:
+                pass
+
+    return horizon
+
+
 def _synthesize_deterministic(
     company: CompanyORM,
     events: list[SignalEventORM],
@@ -228,6 +282,11 @@ def _synthesize_deterministic(
     )
 
     close_dt = latest_dt + timedelta(days=max_duration)
+    federal_horizon = _extract_federal_horizon(ordered, today)
+    if federal_horizon is not None:
+        close_dt = max(close_dt, federal_horizon)
+    elif company.vertical == "public_infra" and latest_dt >= today - timedelta(days=180):
+        close_dt = max(close_dt, latest_dt + timedelta(days=180))
     status = _compute_window_status(close_dt, today)
 
     latest_ev = ordered[-1]
@@ -357,7 +416,7 @@ class EngineStats:
 def run_engine(
     mode: Literal["auto", "gemini", "deterministic"] = "auto",
     lookback_days: int = 180,
-    max_companies: int = 150,
+    max_companies: int = 500,
     force: bool = False,
     model_name: str = DEFAULT_GEMINI_MODEL,
 ) -> EngineStats:
@@ -400,7 +459,20 @@ def run_engine(
             .limit(max_companies)
         ).all()
 
-        for company_id, _sig_count, _latest_date in company_rows:
+        evaluated_ids = {row[0] for row in company_rows}
+        # Also include public_infra contractors whose award start_date predates cutoff_iso
+        # when their contract end_date or target_renewal_date remains active in the future.
+        extra_public_ids = list(
+            session.scalars(
+                select(CompanyORM.id).where(
+                    CompanyORM.vertical == "public_infra",
+                    CompanyORM.id.notin_(evaluated_ids) if evaluated_ids else True,
+                )
+            ).all()
+        )
+        all_target_ids = [row[0] for row in company_rows] + extra_public_ids
+
+        for company_id in all_target_ids:
             stats.companies_evaluated += 1
             company = session.get(CompanyORM, company_id)
             if company is None:
@@ -416,6 +488,16 @@ def run_engine(
                     .order_by(SignalEventORM.event_date.asc())
                 ).all()
             )
+            if not events and company.vertical == "public_infra":
+                candidate_events = list(
+                    session.scalars(
+                        select(SignalEventORM)
+                        .where(SignalEventORM.company_id == company_id)
+                        .order_by(SignalEventORM.event_date.asc())
+                    ).all()
+                )
+                if _extract_federal_horizon(candidate_events, today) is not None:
+                    events = candidate_events[-5:]
             if not events:
                 continue
 
@@ -493,7 +575,7 @@ def main() -> None:
     )
     parser.add_argument("--mode", choices=("auto", "gemini", "deterministic"), default="auto")
     parser.add_argument("--lookback-days", type=int, default=180)
-    parser.add_argument("--max-companies", type=int, default=150)
+    parser.add_argument("--max-companies", type=int, default=500)
     parser.add_argument(
         "--force",
         action="store_true",

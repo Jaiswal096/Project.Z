@@ -134,19 +134,28 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
   }
 
   async function handleToggle(rule: WatcherRuleRecord) {
+    const nextActive = !rule.isActive;
+    // Optimistic state update for zero-latency toggle feel
+    setRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, isActive: nextActive } : r)));
+
     try {
       const resp = await fetch(`/api/watchers/${encodeURIComponent(rule.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !rule.isActive })
+        body: JSON.stringify({ isActive: nextActive })
       });
-      const data = await resp.json();
-      if (resp.ok && data.rule) {
-        const updated = data.rule as WatcherRuleRecord;
-        setRules((prev) => prev.map((r) => (r.id === rule.id ? updated : r)));
-        toast.success(updated.isActive ? `Resumed "${updated.name}"` : `Paused "${updated.name}"`);
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !data?.rule) {
+        setRules((prev) => prev.map((r) => (r.id === rule.id ? rule : r)));
+        toast.error(data?.error ?? 'Failed to update watcher state.');
+        return;
       }
+
+      const updated = data.rule as WatcherRuleRecord;
+      setRules((prev) => prev.map((r) => (r.id === rule.id ? updated : r)));
+      toast.success(updated.isActive ? `Resumed "${updated.name}"` : `Paused "${updated.name}"`);
     } catch {
+      setRules((prev) => prev.map((r) => (r.id === rule.id ? rule : r)));
       toast.error('Failed to update watcher state.');
     }
   }

@@ -9,16 +9,12 @@ import type { AuditResponse } from '../types';
 import { VERTICAL_LABELS } from '../types';
 import { SignalAccountCard } from './signal-account-card';
 
-const SCAN_STEPS = [
-  '1. Reading seller positioning',
-  '2. Extracting ICP & buyer triggers',
-  '3. Ranking live public-record windows'
-] as const;
+const SCAN_STEPS = ['Reading positioning', 'Extracting ICP', 'Ranking live windows'] as const;
 
 const PRESET_DOMAINS = [
+  { label: 'medtronic.com', tag: 'Healthcare' },
   { label: 'datadoghq.com', tag: 'Tech Infra' },
-  { label: 'veeva.com', tag: 'Healthcare' },
-  { label: 'procore.com', tag: 'Construction' }
+  { label: 'palantir.com', tag: 'Public & Defense' }
 ];
 
 export function LiveAuditBox() {
@@ -42,7 +38,7 @@ export function LiveAuditBox() {
   async function runAudit(targetUrl: string) {
     const trimmed = targetUrl.trim();
     if (!trimmed) {
-      setError('Enter a company domain such as datadoghq.com or veeva.com.');
+      setError('Enter a company domain such as medtronic.com or datadoghq.com.');
       return;
     }
 
@@ -236,12 +232,16 @@ export function LiveAuditBox() {
               <div className='flex flex-wrap items-start justify-between gap-4'>
                 <div className='max-w-2xl'>
                   <div className='flex flex-wrap items-center gap-2'>
-                    <span className='border-signal-active/30 bg-signal-active-soft text-signal-active inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium'>
+                    <span className='border-signal-active/30 bg-signal-active-soft text-signal-active inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium tabular-nums'>
                       <span className='bg-signal-active size-1.5 rounded-full' />
-                      Audit complete in {(audit.meta.latencyMs / 1000).toFixed(2)}s
+                      {audit.meta.cached
+                        ? `Cached · ${audit.meta.latencyMs}ms`
+                        : `${(audit.meta.latencyMs / 1000).toFixed(1)}s`}
                     </span>
-                    <span className='text-muted-foreground/75 font-mono text-[11px]'>
-                      engine: {audit.meta.extractionMode}
+                    <span className='border-border bg-card/80 text-foreground rounded-full border px-2.5 py-0.5 font-mono text-[11px] tabular-nums'>
+                      {audit.meta.extractionMode === 'gemini-2.5-flash'
+                        ? `Gemini 2.5 Flash · ${(audit.meta.latencyMs / 1000).toFixed(1)}s`
+                        : `Deterministic · ${audit.meta.latencyMs}ms`}
                     </span>
                   </div>
 

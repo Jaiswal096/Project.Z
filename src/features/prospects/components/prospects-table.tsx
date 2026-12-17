@@ -24,6 +24,41 @@ interface ProspectsTableProps {
 
 const prospectTableFeatures = tableFeatures({});
 
+const VERTICAL_PILL_CLASSES: Record<Vertical, string> = {
+  healthcare: 'vertical-pill-healthcare',
+  tech_infra: 'vertical-pill-tech_infra',
+  public_infra: 'vertical-pill-public_infra'
+};
+
+function ConfidenceRadialRing({ pct }: { pct: number }) {
+  const radius = 9;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.min(100, Math.max(0, pct));
+  const offset = circumference - (clamped / 100) * circumference;
+  return (
+    <svg
+      width='24'
+      height='24'
+      viewBox='0 0 24 24'
+      aria-hidden='true'
+      className='shrink-0 -rotate-90'
+    >
+      <circle cx='12' cy='12' r={radius} fill='none' stroke='var(--secondary)' strokeWidth='2.75' />
+      <circle
+        cx='12'
+        cy='12'
+        r={radius}
+        fill='none'
+        stroke='var(--primary)'
+        strokeWidth='2.75'
+        strokeLinecap='round'
+        strokeDasharray={circumference}
+        strokeDashoffset={offset}
+      />
+    </svg>
+  );
+}
+
 function getStatusBadge(status: WindowStatus) {
   if (status === 'open') {
     return 'border-signal-active/30 bg-signal-active-soft text-signal-active';
@@ -51,12 +86,15 @@ const PROSPECTS_COLUMNS: ColumnDef<typeof prospectTableFeatures, ProspectListIte
         <div className='max-w-[270px] min-w-[210px]'>
           <Link
             href={`/dashboard/prospects/${encodeURIComponent(company.id)}`}
+            prefetch={true}
             className='text-foreground font-semibold hover:underline'
           >
             {company.canonicalName}
           </Link>
           <div className='mt-1 flex flex-wrap items-center gap-1.5'>
-            <span className='border-border bg-muted text-muted-foreground rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase'>
+            <span
+              className={`rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase ${VERTICAL_PILL_CLASSES[company.vertical]}`}
+            >
               {VERTICAL_LABELS[company.vertical]}
             </span>
             {(company.domain || loc) && (
@@ -124,13 +162,11 @@ const PROSPECTS_COLUMNS: ColumnDef<typeof prospectTableFeatures, ProspectListIte
     cell: ({ row }) => {
       const pct = Math.round(row.original.activeWindow.confidenceScore * 100);
       return (
-        <div className='w-24'>
-          <div className='text-foreground flex items-center justify-between font-mono text-xs font-semibold'>
-            <span>{pct}%</span>
-          </div>
-          <div className='bg-secondary mt-1 h-1.5 w-full overflow-hidden rounded-full'>
-            <div className='bg-primary h-full rounded-full' style={{ width: `${pct}%` }} />
-          </div>
+        <div className='flex items-center gap-2'>
+          <ConfidenceRadialRing pct={pct} />
+          <span className='text-foreground font-mono text-xs font-semibold tabular-nums'>
+            {pct}%
+          </span>
         </div>
       );
     }
@@ -160,6 +196,7 @@ const PROSPECTS_COLUMNS: ColumnDef<typeof prospectTableFeatures, ProspectListIte
     cell: ({ row }) => (
       <Link
         href={`/dashboard/prospects/${encodeURIComponent(row.original.company.id)}`}
+        prefetch={true}
         className='border-border bg-card text-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground inline-flex rounded-lg border px-2.5 py-1.5 font-mono text-xs font-medium whitespace-nowrap transition-colors'
       >
         Dossier →
@@ -178,6 +215,28 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isFirstRender = useRef(true);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Focus prospects search with `/` keyboard shortcut
+  useEffect(() => {
+    function handleSlashShortcut(e: KeyboardEvent) {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    }
+    window.addEventListener('keydown', handleSlashShortcut);
+    return () => window.removeEventListener('keydown', handleSlashShortcut);
+  }, []);
 
   // Debounce text search before hitting SQLite / Postgres repository
   useEffect(() => {
@@ -286,7 +345,7 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
                   <div className='flex items-center justify-between'>
                     <span className='text-xs font-semibold'>{VERTICAL_LABELS[v]}</span>
                     <span
-                      className={`font-mono text-[11px] ${
+                      className={`font-mono text-[11px] tabular-nums ${
                         active ? 'text-primary-foreground/75' : 'text-muted-foreground'
                       }`}
                     >
@@ -294,7 +353,7 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
                     </span>
                   </div>
                   <p
-                    className={`mt-2 font-mono text-[11px] ${
+                    className={`mt-2 font-mono text-[11px] tabular-nums ${
                       active ? 'text-primary-foreground/75' : 'text-muted-foreground'
                     }`}
                   >
@@ -309,13 +368,19 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
         {/* Filter Toolbar */}
         <div className='glass-panel mt-5 flex flex-col gap-3 rounded-xl p-3.5 lg:flex-row lg:items-center lg:justify-between'>
           <div className='flex flex-1 flex-wrap items-center gap-2.5'>
-            <input
-              type='search'
-              value={searchDraft}
-              onChange={(e) => setSearchDraft(e.target.value)}
-              placeholder='Search account, domain, or trigger reason...'
-              className='border-border bg-background text-foreground placeholder:text-muted-foreground/75 focus:border-primary focus:bg-card h-9 min-w-[220px] flex-1 rounded-lg border px-3 text-xs focus:outline-none'
-            />
+            <div className='relative min-w-[220px] flex-1'>
+              <input
+                ref={searchInputRef}
+                type='search'
+                value={searchDraft}
+                onChange={(e) => setSearchDraft(e.target.value)}
+                placeholder='Search account, domain, or trigger reason...'
+                className='border-border bg-background text-foreground placeholder:text-muted-foreground/75 focus:border-primary focus:bg-card h-9 w-full rounded-lg border pr-9 pl-3 text-xs focus:outline-none'
+              />
+              <kbd className='border-border bg-card text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1.5 py-0.5 font-mono text-[10px]'>
+                /
+              </kbd>
+            </div>
 
             <select
               value={filters.vertical}
@@ -451,7 +516,7 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
           </div>
 
           {/* Server-Side Pagination Footer */}
-          <div className='border-border bg-background text-muted-foreground flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 font-mono text-xs'>
+          <div className='border-border bg-background text-muted-foreground flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 font-mono text-xs tabular-nums'>
             <span>
               Page {data.page} of {data.totalPages} · {data.total.toLocaleString()} accounts
             </span>

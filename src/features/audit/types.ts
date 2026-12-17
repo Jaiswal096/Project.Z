@@ -9,14 +9,19 @@ export interface ExtractedIcp {
   outreachAngle: string;
 }
 
+export interface AuditMatchItem extends ProspectListItem {
+  personalizedOpener?: string;
+}
+
 export interface AuditResponse {
   auditedUrl: string;
   icp: ExtractedIcp;
-  matches: ProspectListItem[];
+  matches: AuditMatchItem[];
   meta: {
     extractionMode: 'gemini-2.5-flash' | 'deterministic-fallback' | string;
     scrapeStatus: 'fetched' | 'fallback_domain_only' | string;
     latencyMs: number;
+    cached?: boolean;
   };
 }
 

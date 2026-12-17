@@ -150,7 +150,10 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
 
     let query = this.sb
       .from('buying_windows')
-      .select('*, companies!inner(*)', { count: 'exact' })
+      .select(
+        'id, company_id, status, window_open_date, window_close_date, why_now, confidence_score, cited_event_ids, decision_maker_roles, created_at, updated_at, companies!inner(id, canonical_name, normalized_name, domain, vertical, hq_city, hq_state, uei_or_ein, employee_band, created_at, updated_at)',
+        { count: 'exact' }
+      )
       .order('confidence_score', { ascending: false })
       .order('updated_at', { ascending: false });
 
@@ -166,7 +169,7 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
       if (error) throw new Error(`Supabase listProspects failed: ${error.message}`);
 
       const filtered = (data ?? []).filter((row) => {
-        const c = row.companies;
+        const c = Array.isArray(row.companies) ? row.companies[0] : row.companies;
         const hay =
           `${c?.canonical_name ?? ''} ${c?.domain ?? ''} ${row.why_now ?? ''}`.toLowerCase();
         return hay.includes(search);
@@ -213,7 +216,9 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
         .order('match_confidence', { ascending: false }),
       this.sb
         .from('signal_events')
-        .select('*')
+        .select(
+          'id, company_id, vertical, signal_type, event_date, title, summary, source_url, ingested_at'
+        )
         .eq('company_id', companyId)
         .order('event_date', { ascending: false }),
       this.sb
@@ -277,7 +282,9 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
 
     const { data, error } = await this.sb
       .from('buying_windows')
-      .select('*, companies!inner(*)')
+      .select(
+        'id, company_id, status, window_open_date, window_close_date, why_now, confidence_score, cited_event_ids, decision_maker_roles, created_at, updated_at, companies!inner(id, canonical_name, normalized_name, domain, vertical, hq_city, hq_state, uei_or_ein, employee_band, created_at, updated_at)'
+      )
       .in('status', ['open', 'closing'])
       .in('companies.vertical', verticals)
       .order('confidence_score', { ascending: false })

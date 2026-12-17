@@ -478,7 +478,7 @@ def main() -> None:
     if args.full_refresh and not args.dry_run:
         with get_session() as session:
             dedupe = deduplicate_database(session, EntityResolver(use_llm=False), dry_run=False)
-        engine_stats = run_engine(mode="auto", max_companies=200)
+        engine_stats = run_engine(mode="auto", max_companies=500)
         print(
             f"Full Refresh -> Merged: {dedupe.merges_applied} | "
             f"New Windows: {engine_stats.windows_created} | Unchanged: {engine_stats.skipped_unchanged}"

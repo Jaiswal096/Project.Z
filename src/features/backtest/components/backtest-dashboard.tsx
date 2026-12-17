@@ -234,10 +234,10 @@ export function BacktestDashboard() {
                 <p className='text-primary-foreground/70 font-mono text-[10px] tracking-wider uppercase'>
                   Calibrated Conversion Lift
                 </p>
-                <p className='mt-1.5 font-mono text-3xl font-semibold'>
+                <p className='mt-1.5 font-mono text-3xl font-semibold tabular-nums'>
                   {res.conversion_lift.toFixed(2)}x
                 </p>
-                <p className='text-primary-foreground/75 mt-1 text-xs'>
+                <p className='text-primary-foreground/75 mt-1 text-xs tabular-nums'>
                   vs. {formatPct(res.baseline_win_rate)} overall CRM baseline
                 </p>
               </div>
@@ -246,10 +246,10 @@ export function BacktestDashboard() {
                 <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
                   Signal-Present Win Rate
                 </p>
-                <p className='text-signal-active mt-1.5 font-mono text-3xl font-semibold'>
+                <p className='text-signal-active mt-1.5 font-mono text-3xl font-semibold tabular-nums'>
                   {formatPct(res.signal_present_win_rate)}
                 </p>
-                <p className='text-muted-foreground mt-1 text-xs'>
+                <p className='text-muted-foreground mt-1 text-xs tabular-nums'>
                   vs. {formatPct(res.no_signal_win_rate)} without signal
                 </p>
               </div>
@@ -258,10 +258,10 @@ export function BacktestDashboard() {
                 <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
                   Won-Deal Signal Recall
                 </p>
-                <p className='text-foreground mt-1.5 font-mono text-3xl font-semibold'>
+                <p className='text-foreground mt-1.5 font-mono text-3xl font-semibold tabular-nums'>
                   {formatPct(res.signal_recall)}
                 </p>
-                <p className='text-muted-foreground mt-1 text-xs'>
+                <p className='text-muted-foreground mt-1 text-xs tabular-nums'>
                   {res.matched_deals} / {res.total_deals} deals resolved in graph
                 </p>
               </div>
@@ -270,10 +270,10 @@ export function BacktestDashboard() {
                 <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
                   Signal-Attributed Revenue
                 </p>
-                <p className='text-foreground mt-1.5 font-mono text-2xl font-semibold'>
+                <p className='text-foreground mt-1.5 font-mono text-2xl font-semibold tabular-nums'>
                   {formatUsd(res.signal_attributed_pipeline)}
                 </p>
-                <p className='text-muted-foreground mt-1 text-xs'>
+                <p className='text-muted-foreground mt-1 text-xs tabular-nums'>
                   of {formatUsd(res.total_won_pipeline)} total closed-won
                 </p>
               </div>
