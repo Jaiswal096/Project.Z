@@ -277,3 +277,16 @@ CREATE POLICY "crm_deals_member_all"
   ON public.crm_deals FOR ALL TO authenticated
   USING (private.is_workspace_member(workspace_id))
   WITH CHECK (private.is_workspace_member(workspace_id));
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.proname = 'rls_auto_enable'
+  ) THEN
+    REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated;
+  END IF;
+END
+$$;

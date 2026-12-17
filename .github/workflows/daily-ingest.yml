@@ -17,20 +17,36 @@ jobs:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
       WEBHOOK_SIGNING_SECRET: ${{ secrets.WEBHOOK_SIGNING_SECRET }}
     steps:
+      - name: Check SUPABASE_DB_URL secret
+        id: check_secret
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::SUPABASE_DB_URL GitHub secret is not set; skipping cron ingestion so the runner does not ingest into ephemeral SQLite. Set SUPABASE_DB_URL (Supabase IPv4 Session Pooler URI, port 5432) and GEMINI_API_KEY in GitHub Repository Secrets."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
+        if: steps.check_secret.outputs.configured == 'true'
         uses: actions/checkout@v4
 
       - name: Install uv
+        if: steps.check_secret.outputs.configured == 'true'
         uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
 
       - name: Sync isolated pipeline environment
+        if: steps.check_secret.outputs.configured == 'true'
         working-directory: pipeline
         run: uv sync --frozen || uv sync
 
       - name: Run async multi-source ingestion + entity dedupe + buying windows
+        if: steps.check_secret.outputs.configured == 'true'
         run: uv run --project pipeline python pipeline/async_ingest.py --sources all --limit 60 --full-refresh
 
       - name: Evaluate active BYOS autonomous watchers
+        if: steps.check_secret.outputs.configured == 'true'
         run: uv run --project pipeline python pipeline/watcher_runner.py --dispatch
