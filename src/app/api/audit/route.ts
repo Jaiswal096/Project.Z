@@ -171,7 +171,7 @@ async function fetchWebsiteSnapshot(url: URL): Promise<{
       maxRedirects: 3,
       init: {
         method: 'GET',
-        signal: AbortSignal.timeout(550),
+        signal: AbortSignal.timeout(450),
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -208,7 +208,17 @@ function extractIcpDeterministic(
   const corpus =
     `${url.hostname} ${snapshot.title} ${snapshot.description} ${snapshot.bodyText}`.toLowerCase();
 
-  const matchedKeywords = HEALTHCARE_KEYWORDS.filter((kw) => corpus.includes(kw)).slice(0, 8);
+  const matchedKeywords = HEALTHCARE_KEYWORDS.filter((kw) => {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}\\b`, 'i').test(corpus);
+  }).slice(0, 8);
+
+  const normalizedKeywords =
+    matchedKeywords.length >= 2
+      ? matchedKeywords
+      : Array.from(
+          new Set([...matchedKeywords, '510(k)', 'pma', 'clinical', 'qms', 'recall'])
+        ).slice(0, 6);
 
   const whatTheySell =
     snapshot.description ||
@@ -224,10 +234,7 @@ function extractIcpDeterministic(
       'Head of Commercialization'
     ],
     verticals: HEALTHCARE_VERTICAL,
-    keywords:
-      matchedKeywords.length > 0
-        ? matchedKeywords
-        : ['clinical', 'fda', 'qms', 'regulatory', 'commercialization'],
+    keywords: normalizedKeywords,
     outreachAngle: `Anchor outreach to verified FDA clearances, PMA approvals, recalls, or Phase 2/3 clinical milestones opening budget for ${sellerName}.`
   };
 }
@@ -264,13 +271,13 @@ async function extractIcpWithGemini(
   try {
     const resp = await fetch(endpoint, {
       method: 'POST',
-      signal: AbortSignal.timeout(1050),
+      signal: AbortSignal.timeout(1550),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 280,
+          maxOutputTokens: 260,
           responseMimeType: 'application/json'
         }
       })
