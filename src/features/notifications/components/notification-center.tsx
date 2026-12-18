@@ -22,8 +22,8 @@ const actionRoutes: Record<string, string> = {
   view: '/dashboard/workspaces',
   'view-product': '/dashboard/product',
   billing: '/dashboard/billing',
-  open: '/dashboard/kanban',
-  'open-chat': '/dashboard/chat'
+  'open-prospects': '/dashboard/prospects',
+  'open-watchers': '/dashboard/watchers'
 };
 
 export function NotificationCenter() {

@@ -54,11 +54,13 @@ export function BacktestDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [response, setResponse] = useState<BacktestApiResponse | null>(null);
   const [uploadedName, setUploadedName] = useState<string | null>(null);
+  const [isSampleRun, setIsSampleRun] = useState(false);
 
   async function handleRunSample() {
     setLoading(true);
     setError(null);
     setUploadedName(null);
+    setIsSampleRun(true);
     try {
       const data = await runSampleBacktest({ minLeadDays, maxLeadDays });
       setResponse(data);
@@ -80,6 +82,7 @@ export function BacktestDashboard() {
     setLoading(true);
     setError(null);
     setUploadedName(file.name);
+    setIsSampleRun(false);
     try {
       const data = await uploadBacktestCsv({ file, minLeadDays, maxLeadDays });
       setResponse(data);
@@ -97,6 +100,7 @@ export function BacktestDashboard() {
   }
 
   const res = response?.result ?? null;
+  const useSample = response?.mode === 'sample' || (isSampleRun && response?.mode !== 'upload');
   const baselinePct = res ? Number((res.baseline_win_rate * 100).toFixed(1)) : 0;
   const chartData =
     res?.signal_breakdown.map((row) => {
@@ -228,6 +232,22 @@ export function BacktestDashboard() {
         {/* Quantitative Results */}
         {res && (
           <div className='mt-6 space-y-6'>
+            {useSample && (
+              <div
+                role='status'
+                className='border-signal-warn/40 bg-signal-warn-soft text-signal-warn rounded-xl border px-4 py-3 text-xs leading-relaxed shadow-xs'
+              >
+                <p className='font-medium'>
+                  <strong className='font-mono font-semibold uppercase tracking-wide'>
+                    SIMULATED DEMO DATA
+                  </strong>{' '}
+                  — These metrics are generated from a synthetic sample dataset for product
+                  demonstration. Upload your own anonymized Closed-Won / Closed-Lost CSV to measure
+                  real historical lift.
+                </p>
+              </div>
+            )}
+
             {/* 4 Headline KPI Cards */}
             <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
               <div className='border-primary bg-primary text-primary-foreground rounded-xl border p-5'>

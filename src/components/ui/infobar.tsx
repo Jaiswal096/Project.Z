@@ -115,6 +115,7 @@ function InfobarProvider({
   }, [setOpen]);
 
   // Preserve the current infobar state when switching between mobile and desktop.
+  /* oxlint-disable react/set-state-in-effect -- upstream infobar breakpoint and pathname reset */
   React.useEffect(() => {
     if (isMobile) {
       setOpenMobile(open);
@@ -153,6 +154,7 @@ function InfobarProvider({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setOpen is a stable React state setter
   }, [pathname, contentPathname]);
+  /* oxlint-enable react/set-state-in-effect */
 
   // Update setContent to also track pathname
   const handleSetContent = React.useCallback(

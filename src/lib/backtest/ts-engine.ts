@@ -209,34 +209,47 @@ function seededRng(seed: number): () => number {
   };
 }
 
+const HISTORICAL_SAMPLE_MIN_MS = Date.parse('2025-06-01T00:00:00Z');
+const HISTORICAL_SAMPLE_MAX_MS = Date.parse('2026-11-30T00:00:00Z');
+
 function buildGroundedSampleDeals(
   companies: CompanyLite[],
   signalsByCompany: Map<string, SignalLite[]>
 ): ParsedDeal[] {
   const rng = seededRng(42);
-  const withSignals = companies
-    .filter((c) => (signalsByCompany.get(c.id)?.length ?? 0) > 0)
-    .toSorted((a, b) => a.canonicalName.localeCompare(b.canonicalName));
+  const eligible: Array<{
+    comp: CompanyLite;
+    minAllowedMs: number;
+    maxAllowedMs: number;
+  }> = [];
 
-  // Deterministic Fisher-Yates shuffle on the newly created sorted copy
-  for (let i = withSignals.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [withSignals[i], withSignals[j]] = [withSignals[j], withSignals[i]];
+  for (const comp of companies.toSorted((a, b) => a.canonicalName.localeCompare(b.canonicalName))) {
+    for (const sig of signalsByCompany.get(comp.id) ?? []) {
+      const evMs = Date.parse(`${sig.eventDate.slice(0, 10)}T00:00:00Z`);
+      if (!Number.isFinite(evMs)) continue;
+      const minAllowedMs = Math.max(HISTORICAL_SAMPLE_MIN_MS, evMs + 20 * MS_PER_DAY);
+      const maxAllowedMs = Math.min(HISTORICAL_SAMPLE_MAX_MS, evMs + 110 * MS_PER_DAY);
+      if (minAllowedMs <= maxAllowedMs) {
+        eligible.push({ comp, minAllowedMs, maxAllowedMs });
+        break;
+      }
+    }
   }
 
-  const chosenSignal = withSignals.slice(0, Math.min(24, withSignals.length));
+  // Deterministic Fisher-Yates shuffle on eligible historical accounts
+  for (let i = eligible.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [eligible[i], eligible[j]] = [eligible[j], eligible[i]];
+  }
+
+  const chosenSignal = eligible.slice(0, Math.min(24, eligible.length));
   const valuesHigh = [45_000, 65_000, 85_000, 120_000, 175_000];
   const valuesCold = [25_000, 35_000, 50_000, 75_000];
   const deals: ParsedDeal[] = [];
 
-  chosenSignal.forEach((comp, idx) => {
-    const latestSig = signalsByCompany.get(comp.id)?.[0];
-    if (!latestSig) return;
-    const evMs = Date.parse(`${latestSig.eventDate.slice(0, 10)}T00:00:00Z`);
-    if (!Number.isFinite(evMs)) return;
-
-    const leadDays = 25 + Math.floor(rng() * 85);
-    const closeMs = evMs + leadDays * MS_PER_DAY;
+  chosenSignal.forEach(({ comp, minAllowedMs, maxAllowedMs }, idx) => {
+    const spanDays = Math.max(0, Math.floor((maxAllowedMs - minAllowedMs) / MS_PER_DAY));
+    const closeMs = minAllowedMs + Math.floor(rng() * (spanDays + 1)) * MS_PER_DAY;
     const closeIso = new Date(closeMs).toISOString().slice(0, 10);
     const won = idx < Math.floor(chosenSignal.length * 0.72);
 
@@ -250,10 +263,12 @@ function buildGroundedSampleDeals(
   });
 
   const coldCount = Math.max(12, 60 - deals.length);
-  const nowMs = Date.now();
+  const coldSpanDays = Math.floor(
+    (HISTORICAL_SAMPLE_MAX_MS - HISTORICAL_SAMPLE_MIN_MS) / MS_PER_DAY
+  );
   for (let i = 0; i < coldCount; i += 1) {
-    const offsetDays = 10 + Math.floor(rng() * 140);
-    const closeMs = nowMs - offsetDays * MS_PER_DAY;
+    const offsetDays = Math.floor(rng() * (coldSpanDays + 1));
+    const closeMs = HISTORICAL_SAMPLE_MIN_MS + offsetDays * MS_PER_DAY;
     const closeIso = new Date(closeMs).toISOString().slice(0, 10);
     const won = i < Math.max(2, Math.floor(coldCount * 0.14));
 

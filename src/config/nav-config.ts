@@ -83,30 +83,6 @@ export const navGroups: NavGroup[] = [
         shortcut: ['u', 'u'],
         isActive: false,
         items: []
-      },
-      {
-        title: 'Kanban',
-        url: '/dashboard/kanban',
-        icon: 'kanban',
-        shortcut: ['k', 'k'],
-        isActive: false,
-        items: []
-      },
-      {
-        title: 'Chat',
-        url: '/dashboard/chat',
-        icon: 'chat',
-        shortcut: ['c', 'c'],
-        isActive: false,
-        items: []
-      },
-      {
-        title: 'AI Chat',
-        url: '/dashboard/ai-chat',
-        icon: 'sparkles',
-        shortcut: ['a', 'i'],
-        isActive: false,
-        items: []
       }
     ]
   },
@@ -207,11 +183,10 @@ export const navGroups: NavGroup[] = [
             shortcut: ['s', 's']
           },
           {
-            title: 'Billing',
+            title: 'Pilot Access',
             url: '/dashboard/billing',
             icon: 'billing',
-            shortcut: ['b', 'b'],
-            access: { requireOrg: true }
+            shortcut: ['b', 'b']
           },
           {
             title: 'Landing Page',

@@ -313,12 +313,14 @@ def run_backtest(
 
 def generate_sample_crm_csv(output_path: Path, count: int = 60, seed: int = 42) -> Path:
     """
-    Generates a realistic Closed-Won / Closed-Lost CRM export grounded in real
-    companies from data/local.db (plus realistic cold-outreach non-signal accounts)
-    so investor demos showcase live backtesting immediately.
+    Generates a synthetic Closed-Won / Closed-Lost CRM export grounded in real
+    companies from the SignalLedger store (plus fictional cold-outreach accounts)
+    with historical close dates bounded strictly to [2025-06-01, 2026-11-30].
     """
     init_db()
     rng = random.Random(seed)
+    min_close_dt = date(2025, 6, 1)
+    max_close_dt = date(2026, 11, 30)
 
     with get_session() as session:
         rows = session.execute(
@@ -327,14 +329,22 @@ def generate_sample_crm_csv(output_path: Path, count: int = 60, seed: int = 42) 
             .order_by(SignalEventORM.event_date.desc())
         ).all()
 
-    by_company: dict[str, str] = {}
+    eligible_by_company: dict[str, tuple[date, date]] = {}
     for name, ev_date in rows:
-        if name not in by_company:
-            by_company[name] = ev_date
+        if name in eligible_by_company:
+            continue
+        try:
+            ev_dt = date.fromisoformat(str(ev_date)[:10])
+        except ValueError:
+            continue
+        min_allowed = max(min_close_dt, ev_dt + timedelta(days=20))
+        max_allowed = min(max_close_dt, ev_dt + timedelta(days=110))
+        if min_allowed <= max_allowed:
+            eligible_by_company[name] = (min_allowed, max_allowed)
 
-    signal_companies = list(by_company.items())
+    signal_companies = list(eligible_by_company.items())
     rng.shuffle(signal_companies)
-    chosen_signal = signal_companies[: min(24, max(12, count // 3))]
+    chosen_signal = signal_companies[: min(24, len(signal_companies))]
 
     cold_accounts = [
         "Northbridge Industrial Packaging LLC",
@@ -376,10 +386,10 @@ def generate_sample_crm_csv(output_path: Path, count: int = 60, seed: int = 42) 
     ]
 
     csv_rows: list[dict[str, Any]] = []
-    # 1. Accounts with real pre-close public-record signals (~71% historical win rate)
-    for idx, (comp_name, ev_date_str) in enumerate(chosen_signal):
-        ev_dt = date.fromisoformat(ev_date_str[:10])
-        close_dt = ev_dt + timedelta(days=rng.randint(25, 110))
+    # 1. Accounts with real pre-close public-record signals (~72% simulated win rate)
+    for idx, (comp_name, (min_allowed, max_allowed)) in enumerate(chosen_signal):
+        span_days = max(0, (max_allowed - min_allowed).days)
+        close_dt = min_allowed + timedelta(days=rng.randint(0, span_days))
         won = idx < int(len(chosen_signal) * 0.72)
         csv_rows.append(
             {
@@ -390,12 +400,12 @@ def generate_sample_crm_csv(output_path: Path, count: int = 60, seed: int = 42) 
             }
         )
 
-    # 2. Cold outbound accounts with no pre-close signals (~14% baseline win rate)
-    cold_needed = max(10, count - len(csv_rows))
-    today = date.today()
+    # 2. Synthetic cold outbound accounts with no pre-close signals (~14% baseline win rate)
+    cold_needed = max(12, count - len(csv_rows))
+    cold_span_days = (max_close_dt - min_close_dt).days
     for idx in range(cold_needed):
         name = cold_accounts[idx % len(cold_accounts)]
-        close_dt = today - timedelta(days=rng.randint(10, 150))
+        close_dt = min_close_dt + timedelta(days=rng.randint(0, cold_span_days))
         won = idx < max(2, int(cold_needed * 0.14))
         csv_rows.append(
             {
