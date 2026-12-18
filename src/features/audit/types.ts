@@ -34,6 +34,7 @@ export const VERTICAL_LABELS: Record<Vertical, string> = {
 export const SIGNAL_TYPE_LABELS: Record<string, string> = {
   fda_510k_clearance: 'FDA 510(k)',
   fda_de_novo_grant: 'FDA De Novo',
+  fda_pma_approval: 'FDA PMA',
   clinical_trial_phase3: 'Phase 3 Trial',
   clinical_trial_phase2: 'Phase 2 Trial',
   federal_contract_award: 'Federal Award',

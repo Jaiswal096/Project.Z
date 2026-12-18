@@ -288,13 +288,14 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
   });
 
   const stats = data.stats;
+  const hcStats = stats?.healthcare;
 
   return (
     <div data-surface='editorial-light' className='bg-background text-foreground min-h-screen'>
       <WorkspaceNav
         rightSlot={
           <span className='text-muted-foreground font-mono text-[11px]'>
-            {data.total.toLocaleString()} matching windows
+            {data.total.toLocaleString()} Healthcare windows
           </span>
         }
       />
@@ -304,10 +305,10 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
         <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-end'>
           <div>
             <p className='text-muted-foreground font-mono text-[11px] tracking-wider uppercase'>
-              Verified Signal Graph
+              MedTech &amp; BioPharma Buying-Window Graph
             </p>
             <h1 className='text-foreground mt-1 text-2xl font-semibold tracking-tight'>
-              Active Buying Windows
+              Active Healthcare Buying Windows
             </h1>
           </div>
 
@@ -319,49 +320,33 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
           </Link>
         </div>
 
-        {/* Vertical Quick-Filter Cards */}
-        {stats && (
+        {/* Focused Single-Wedge Summary Strip */}
+        {hcStats && (
           <div className='mt-6 grid gap-3 sm:grid-cols-3'>
-            {(['healthcare', 'tech_infra', 'public_infra'] as Vertical[]).map((v) => {
-              const active = filters.vertical === v;
-              const vStat = stats[v];
-              return (
-                <button
-                  key={v}
-                  type='button'
-                  onClick={() =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      vertical: prev.vertical === v ? 'all' : v,
-                      page: 1
-                    }))
-                  }
-                  className={`cursor-pointer rounded-xl p-4 text-left transition-colors ${
-                    active
-                      ? 'border border-primary bg-primary text-primary-foreground shadow-sm'
-                      : 'glass-card text-foreground'
-                  }`}
-                >
-                  <div className='flex items-center justify-between'>
-                    <span className='text-xs font-semibold'>{VERTICAL_LABELS[v]}</span>
-                    <span
-                      className={`font-mono text-[11px] tabular-nums ${
-                        active ? 'text-primary-foreground/75' : 'text-muted-foreground'
-                      }`}
-                    >
-                      {vStat.openWindows} open
-                    </span>
-                  </div>
-                  <p
-                    className={`mt-2 font-mono text-[11px] tabular-nums ${
-                      active ? 'text-primary-foreground/75' : 'text-muted-foreground'
-                    }`}
-                  >
-                    {vStat.companies} companies · {vStat.signals} dated signals
-                  </p>
-                </button>
-              );
-            })}
+            <div className='glass-card rounded-xl p-4'>
+              <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                Resolved Life-Sciences Accounts
+              </p>
+              <p className='text-foreground mt-1 font-mono text-2xl font-semibold tabular-nums'>
+                {hcStats.companies.toLocaleString()}
+              </p>
+            </div>
+            <div className='glass-card rounded-xl p-4'>
+              <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                Dated FDA &amp; Clinical Records
+              </p>
+              <p className='text-foreground mt-1 font-mono text-2xl font-semibold tabular-nums'>
+                {hcStats.signals.toLocaleString()}
+              </p>
+            </div>
+            <div className='glass-card rounded-xl p-4'>
+              <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
+                Open Buying Windows
+              </p>
+              <p className='text-signal-active mt-1 font-mono text-2xl font-semibold tabular-nums'>
+                {hcStats.openWindows.toLocaleString()}
+              </p>
+            </div>
           </div>
         )}
 
@@ -374,31 +359,13 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
                 type='search'
                 value={searchDraft}
                 onChange={(e) => setSearchDraft(e.target.value)}
-                placeholder='Search account, domain, or trigger reason...'
+                placeholder='Search MedTech/BioPharma company, domain, FDA or trial trigger...'
                 className='border-border bg-background text-foreground placeholder:text-muted-foreground/75 focus:border-primary focus:bg-card h-9 w-full rounded-lg border pr-9 pl-3 text-xs focus:outline-none'
               />
               <kbd className='border-border bg-card text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1.5 py-0.5 font-mono text-[10px]'>
                 /
               </kbd>
             </div>
-
-            <select
-              value={filters.vertical}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  vertical: e.target.value as Vertical | 'all',
-                  page: 1
-                }))
-              }
-              aria-label='Filter by vertical'
-              className='border-border bg-card text-foreground focus:border-primary h-9 rounded-lg border px-2.5 font-mono text-xs focus:outline-none'
-            >
-              <option value='all'>All Verticals</option>
-              <option value='healthcare'>Healthcare</option>
-              <option value='tech_infra'>Tech Infra</option>
-              <option value='public_infra'>Public Infra</option>
-            </select>
 
             <select
               value={filters.status}
@@ -437,16 +404,13 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
             </select>
           </div>
 
-          {(filters.vertical !== 'all' ||
-            filters.status !== 'all' ||
-            filters.minConfidence > 0 ||
-            filters.search !== '') && (
+          {(filters.status !== 'all' || filters.minConfidence > 0 || filters.search !== '') && (
             <button
               type='button'
               onClick={() => {
                 setSearchDraft('');
                 setFilters({
-                  vertical: 'all',
+                  vertical: 'healthcare',
                   status: 'all',
                   minConfidence: 0,
                   search: '',

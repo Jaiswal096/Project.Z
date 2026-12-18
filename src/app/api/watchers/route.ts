@@ -61,7 +61,7 @@ function sanitizeSpec(raw: Partial<WatcherRuleSpec>, prompt: string): WatcherRul
     .slice(0, 8);
 
   return {
-    verticals: verticals.length > 0 ? verticals : ['healthcare', 'tech_infra', 'public_infra'],
+    verticals: verticals.length > 0 ? verticals : ['healthcare'],
     signalTypes,
     statuses: statuses.length > 0 ? statuses : ['open', 'closing'],
     minConfidence: minConf,
@@ -106,6 +106,7 @@ function compileRuleDeterministic(prompt: string): {
     verticals.push('public_infra');
   }
 
+  if (/\b(pma|premarket)\b/i.test(lower)) signalTypes.push('fda_pma_approval');
   if (/510\(?k\)?/i.test(lower)) signalTypes.push('fda_510k_clearance');
   if (/de\s*novo/i.test(lower)) signalTypes.push('fda_de_novo_grant');
   if (/phase\s*3/i.test(lower)) signalTypes.push('clinical_trial_phase3');

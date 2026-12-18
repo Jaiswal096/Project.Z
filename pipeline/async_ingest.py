@@ -41,7 +41,7 @@ def _load_dotenv_local() -> None:
 _load_dotenv_local()
 
 from connectors.clinicaltrials import fetch_clinical_trials
-from connectors.openfda import fetch_openfda_clearances
+from connectors.openfda import fetch_openfda_healthcare_signals
 from connectors.renewals import fetch_renewal_and_displacement_signals_async
 from connectors.tech_signals import (
     DEFAULT_TECH_DOMAINS,
@@ -52,7 +52,7 @@ from connectors.tech_signals import (
     _truncate,
 )
 from connectors.usaspending import fetch_usaspending_awards
-from db import get_session, init_db, upsert_company_and_signal
+from db import batch_upsert_companies_and_signals, get_session, init_db
 from engine import run_engine
 from models import CompanyORM, SignalEventIn, SignalEventORM
 from resolver import EntityResolver, deduplicate_database
@@ -64,6 +64,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("async_ingest")
 
+DEFAULT_HEALTHCARE_SOURCES = ("openfda", "clinicaltrials")
 VALID_SOURCES = ("openfda", "clinicaltrials", "usaspending", "tech_signals", "renewals")
 
 
@@ -316,13 +317,18 @@ async def _fetch_source_concurrent(
     min_award_usd: int,
     tech_domains: list[str],
     dns_concurrency: int,
+    incremental: bool = False,
 ) -> tuple[str, list[SignalEventIn], float, str | None]:
     t0 = time.perf_counter()
     try:
         if source == "openfda":
-            events = await asyncio.to_thread(fetch_openfda_clearances, limit, days_back)
+            events = await asyncio.to_thread(
+                fetch_openfda_healthcare_signals, limit, days_back, incremental
+            )
         elif source == "clinicaltrials":
-            events = await asyncio.to_thread(fetch_clinical_trials, limit, days_back)
+            events = await asyncio.to_thread(
+                fetch_clinical_trials, limit, days_back, 5, incremental
+            )
         elif source == "usaspending":
             events = await asyncio.to_thread(fetch_usaspending_awards, limit, days_back, min_award_usd)
         elif source == "tech_signals":
@@ -348,17 +354,18 @@ async def _fetch_source_concurrent(
 
 async def run_async_ingestion(
     sources: list[str],
-    limit: int = 60,
-    days_back: int = 90,
+    limit: int = 4500,
+    days_back: int = 365,
     min_award_usd: int = 1_000_000,
     tech_domains: list[str] | None = None,
     dns_concurrency: int = 25,
     dry_run: bool = False,
+    incremental: bool = False,
 ) -> dict[str, Any]:
     init_db()
     wall_t0 = time.perf_counter()
 
-    # Phase A: Concurrent Network/API/DNS I/O
+    # Phase A: Concurrent Network/API I/O
     fetched_bundles = await asyncio.gather(
         *[
             _fetch_source_concurrent(
@@ -368,12 +375,13 @@ async def run_async_ingestion(
                 min_award_usd=min_award_usd,
                 tech_domains=tech_domains or [],
                 dns_concurrency=dns_concurrency,
+                incremental=incremental,
             )
             for src in sources
         ]
     )
 
-    # Phase B: Serialized Single-Transaction WAL Persistence (zero SQLite lock contention)
+    # Phase B: Resolver + Batched psycopg Upserts (chunks of 500, ON CONFLICT DO UPDATE)
     results: list[AsyncSourceResult] = []
     db_t0 = time.perf_counter()
 
@@ -388,25 +396,18 @@ async def run_async_ingestion(
                 )
             )
     else:
-        with get_session() as session:
-            for src, events, fetch_ms, err in fetched_bundles:
-                stat = AsyncSourceResult(
+        for src, events, fetch_ms, err in fetched_bundles:
+            batch_stats = batch_upsert_companies_and_signals(events, chunk_size=500, use_llm=False)
+            results.append(
+                AsyncSourceResult(
                     source=src,
                     fetched=len(events),
+                    inserted=batch_stats["inserted"],
+                    duplicates_skipped=batch_stats["duplicates_skipped"],
                     errors=1 if err else 0,
                     fetch_ms=round(fetch_ms, 1),
                 )
-                for ev in events:
-                    try:
-                        _comp, created = upsert_company_and_signal(session, ev)
-                        if created is None:
-                            stat.duplicates_skipped += 1
-                        else:
-                            stat.inserted += 1
-                    except Exception as write_exc:  # noqa: BLE001
-                        stat.errors += 1
-                        logger.warning("Write error [%s / %s]: %s", src, ev.company_name, write_exc)
-                results.append(stat)
+            )
 
     db_ms = (time.perf_counter() - db_t0) * 1000.0
     wall_ms = (time.perf_counter() - wall_t0) * 1000.0
@@ -424,25 +425,36 @@ async def run_async_ingestion(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="High-concurrency async ingestion pipeline.")
-    parser.add_argument("--sources", default="all", help="Comma-separated sources or 'all'.")
-    parser.add_argument("--limit", type=int, default=60)
-    parser.add_argument("--days-back", type=int, default=90)
+    parser.add_argument(
+        "--sources",
+        default="healthcare",
+        help="Comma-separated sources, 'healthcare' (default), or 'all'.",
+    )
+    parser.add_argument("--limit", type=int, default=4500)
+    parser.add_argument("--days-back", type=int, default=365)
     parser.add_argument("--min-award-usd", type=int, default=1_000_000)
     parser.add_argument("--tech-domains", default="")
     parser.add_argument("--dns-concurrency", type=int, default=25)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="Fast incremental mode for scheduled daily cron syncs.",
+    )
+    parser.add_argument(
         "--full-refresh",
         action="store_true",
-        help="After async ingest, automatically run Entity Resolution dedupe + Buying-Window synthesis.",
+        help="After async ingest, run Entity Resolution dedupe + Buying-Window synthesis.",
     )
     args = parser.parse_args()
 
-    sources = (
-        list(VALID_SOURCES)
-        if args.sources.strip().lower() == "all"
-        else [s.strip().lower() for s in args.sources.split(",") if s.strip()]
-    )
+    raw_src = args.sources.strip().lower()
+    if raw_src in ("healthcare", "default"):
+        sources = list(DEFAULT_HEALTHCARE_SOURCES)
+    elif raw_src == "all":
+        sources = list(VALID_SOURCES)
+    else:
+        sources = [s.strip().lower() for s in raw_src.split(",") if s.strip()]
     invalid = [s for s in sources if s not in VALID_SOURCES]
     if invalid:
         raise SystemExit(f"Invalid sources: {invalid}")
@@ -458,6 +470,7 @@ def main() -> None:
             tech_domains=tech_domains,
             dns_concurrency=args.dns_concurrency,
             dry_run=args.dry_run,
+            incremental=args.incremental,
         )
     )
 
@@ -476,11 +489,13 @@ def main() -> None:
     )
 
     if args.full_refresh and not args.dry_run:
-        with get_session() as session:
-            dedupe = deduplicate_database(session, EntityResolver(use_llm=False), dry_run=False)
-        engine_stats = run_engine(mode="auto", max_companies=500)
+        dedupe_merges = 0
+        if "SQLITE" in os.getenv("DATABASE_URL", "sqlite").upper() or not os.getenv("DATABASE_URL"):
+            with get_session() as session:
+                dedupe_merges = deduplicate_database(session, EntityResolver(use_llm=False), dry_run=False).merges_applied
+        engine_stats = run_engine(mode="auto", lookback_days=max(365, args.days_back), max_companies=5000)
         print(
-            f"Full Refresh -> Merged: {dedupe.merges_applied} | "
+            f"Full Refresh -> Merged: {dedupe_merges} | "
             f"New Windows: {engine_stats.windows_created} | Unchanged: {engine_stats.skipped_unchanged}"
         )
 

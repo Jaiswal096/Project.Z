@@ -56,16 +56,6 @@ const VERTICAL_FILTERS: Array<{
     vertical: 'healthcare',
     label: VERTICAL_LABELS.healthcare,
     href: '/dashboard/prospects?vertical=healthcare'
-  },
-  {
-    vertical: 'tech_infra',
-    label: VERTICAL_LABELS.tech_infra,
-    href: '/dashboard/prospects?vertical=tech_infra'
-  },
-  {
-    vertical: 'public_infra',
-    label: VERTICAL_LABELS.public_infra,
-    href: '/dashboard/prospects?vertical=public_infra'
   }
 ];
 
@@ -130,7 +120,7 @@ export function CommandPalette() {
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
-        const params = new URLSearchParams({ pageSize: '6' });
+        const params = new URLSearchParams({ vertical: 'healthcare', pageSize: '6' });
         const trimmed = query.trim();
         if (trimmed.length > 0) {
           params.set('search', trimmed);

@@ -111,11 +111,10 @@ class SqliteRevenueIntelRepository implements RevenueIntelRepository {
 
     const where: string[] = [];
     const bindings: unknown[] = [];
+    const targetVertical: Vertical = params.vertical ?? 'healthcare';
 
-    if (params.vertical) {
-      where.push('c.vertical = ?');
-      bindings.push(params.vertical);
-    }
+    where.push('c.vertical = ?');
+    bindings.push(targetVertical);
     if (params.status) {
       where.push('w.status = ?');
       bindings.push(params.status);
@@ -256,10 +255,7 @@ class SqliteRevenueIntelRepository implements RevenueIntelRepository {
 
   async matchAccountsForIcp(query: IcpMatchQuery): Promise<ProspectListItem[]> {
     const limit = Math.min(10, Math.max(1, query.limit ?? 3));
-    const verticals =
-      query.verticals.length > 0
-        ? query.verticals
-        : (['healthcare', 'tech_infra', 'public_infra'] as Vertical[]);
+    const verticals = query.verticals.length > 0 ? query.verticals : (['healthcare'] as Vertical[]);
     const placeholders = verticals.map(() => '?').join(', ');
 
     const candidates = this.db

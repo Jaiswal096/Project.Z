@@ -36,7 +36,14 @@ def _load_dotenv_local() -> None:
 
 _load_dotenv_local()
 
-from db import get_session, init_db, persist_buying_window
+from db import (
+    IS_SQLITE,
+    batch_upsert_buying_windows,
+    get_raw_psycopg_connection,
+    get_session,
+    init_db,
+    persist_buying_window,
+)
 from models import (
     BuyingWindowORM,
     BuyingWindowSynthesis,
@@ -66,6 +73,12 @@ FEDERAL_SIGNAL_TYPES = frozenset(
 
 # Signal severity weights, default buying-window duration (days), and target buyer personas
 SIGNAL_METADATA: dict[str, dict] = {
+    "fda_pma_approval": {
+        "weight": 0.94,
+        "duration_days": 210,
+        "roles": ["VP of Quality & Regulatory", "VP of Manufacturing", "Chief Commercial Officer"],
+        "angle": "FDA Premarket Approval (PMA) opens Class III commercial launch, QMS validation, sterilization, and hospital commercialization spend",
+    },
     "fda_de_novo_grant": {
         "weight": 0.90,
         "duration_days": 180,
@@ -415,10 +428,11 @@ class EngineStats:
 
 def run_engine(
     mode: Literal["auto", "gemini", "deterministic"] = "auto",
-    lookback_days: int = 180,
-    max_companies: int = 500,
+    lookback_days: int = 365,
+    max_companies: int = 5000,
     force: bool = False,
     model_name: str = DEFAULT_GEMINI_MODEL,
+    max_gemini_windows: int = 25,
 ) -> EngineStats:
     init_db()
     today = date.today()
@@ -441,6 +455,19 @@ def run_engine(
         logger.info("Engine running in deterministic citation-verified mode.")
 
     stats = EngineStats()
+
+    if not IS_SQLITE:
+        return _run_engine_batched_postgres(
+            mode=mode,
+            today=today,
+            cutoff_iso=cutoff_iso,
+            max_companies=max_companies,
+            force=force,
+            genai_client=genai_client,
+            model_name=model_name,
+            max_gemini_windows=max_gemini_windows,
+            stats=stats,
+        )
 
     with get_session() as session:
         # Prioritize accounts with multiple recent signals first, then highest recency
@@ -529,7 +556,11 @@ def run_engine(
                 session.flush()
 
             try:
-                if genai_client is not None:
+                use_llm_now = (
+                    genai_client is not None
+                    and (mode == "gemini" or stats.gemini_synthesized < max_gemini_windows)
+                )
+                if use_llm_now:
                     try:
                         synthesis, tokens = _synthesize_with_gemini(
                             genai_client, model_name, company, events, today
@@ -569,13 +600,183 @@ def run_engine(
     return stats
 
 
+def _run_engine_batched_postgres(
+    *,
+    mode: str,
+    today: date,
+    cutoff_iso: str,
+    max_companies: int,
+    force: bool,
+    genai_client: Any,
+    model_name: str,
+    max_gemini_windows: int,
+    stats: EngineStats,
+) -> EngineStats:
+    """
+    Bulk-loads companies, signals, and existing windows in 3 queries, synthesizes
+    citation-verified BuyingWindows in memory without OOM or N+1 round-trips, and
+    flushes via psycopg batched executemany (chunks of 500) with ON CONFLICT DO UPDATE.
+    """
+    with get_raw_psycopg_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT c.id, c.canonical_name, c.normalized_name, c.domain, c.vertical,
+                       c.hq_city, c.hq_state, c.uei_or_ein
+                FROM public.companies c
+                JOIN (
+                  SELECT company_id, COUNT(*) AS sig_count, MAX(event_date) AS latest_date
+                  FROM public.signal_events
+                  WHERE event_date >= %s
+                  GROUP BY company_id
+                  ORDER BY COUNT(*) DESC, MAX(event_date) DESC
+                  LIMIT %s
+                ) recent ON recent.company_id = c.id
+                """,
+                (cutoff_iso, max_companies),
+            )
+            comp_rows = cur.fetchall()
+            target_cids = [str(r[0]) for r in comp_rows]
+            if not target_cids:
+                return stats
+
+            cur.execute(
+                """
+                SELECT id, company_id, vertical, signal_type, event_date, title, summary, source_url, raw_payload
+                FROM public.signal_events
+                WHERE company_id = ANY(%s) AND event_date >= %s
+                ORDER BY event_date ASC
+                """,
+                (target_cids, cutoff_iso),
+            )
+            sig_rows = cur.fetchall()
+
+            cur.execute(
+                """
+                SELECT id, company_id, cited_event_ids
+                FROM public.buying_windows
+                WHERE company_id = ANY(%s)
+                ORDER BY updated_at DESC
+                """,
+                (target_cids,),
+            )
+            win_rows = cur.fetchall()
+
+    signals_by_cid: dict[str, list[SignalEventORM]] = {}
+    for sid, cid, vert, stype, edate, title, summary, url, payload in sig_rows:
+        signals_by_cid.setdefault(str(cid), []).append(
+            SignalEventORM(
+                id=str(sid),
+                company_id=str(cid),
+                vertical=str(vert),
+                signal_type=str(stype),
+                event_date=str(edate),
+                title=str(title),
+                summary=str(summary),
+                source_url=str(url),
+                raw_payload=str(payload or "{}"),
+                raw_payload_hash="",
+            )
+        )
+
+    existing_win_by_cid: dict[str, tuple[str, set[str]]] = {}
+    for wid, cid, cited_raw in win_rows:
+        cid_s = str(cid)
+        if cid_s in existing_win_by_cid:
+            continue
+        try:
+            cited_set = {str(x) for x in json.loads(str(cited_raw or "[]"))}
+        except (TypeError, ValueError):
+            cited_set = set()
+        existing_win_by_cid[cid_s] = (str(wid), cited_set)
+
+    pending_records: list[dict[str, Any]] = []
+    for cid, cname, nname, dom, vert, city, state, uei in comp_rows:
+        cid_s = str(cid)
+        stats.companies_evaluated += 1
+        events = signals_by_cid.get(cid_s, [])
+        if not events:
+            continue
+
+        event_id_set = {e.id for e in events}
+        existing_entry = existing_win_by_cid.get(cid_s)
+        if existing_entry and not force and event_id_set.issubset(existing_entry[1]):
+            stats.skipped_unchanged += 1
+            continue
+
+        company = CompanyORM(
+            id=cid_s,
+            canonical_name=str(cname),
+            normalized_name=str(nname),
+            domain=dom,
+            vertical=str(vert),
+            hq_city=city,
+            hq_state=state,
+            uei_or_ein=uei,
+        )
+
+        try:
+            use_llm_now = genai_client is not None and (
+                mode == "gemini" or stats.gemini_synthesized < max_gemini_windows
+            )
+            if use_llm_now:
+                try:
+                    synthesis, tokens = _synthesize_with_gemini(
+                        genai_client, model_name, company, events, today
+                    )
+                    used_model = model_name
+                    stats.gemini_synthesized += 1
+                except Exception as exc:
+                    if mode == "gemini":
+                        raise
+                    logger.warning(
+                        "Gemini fallback -> deterministic for %s: %s",
+                        company.canonical_name,
+                        exc,
+                    )
+                    synthesis = _synthesize_deterministic(company, events, today)
+                    used_model = "deterministic-v1"
+                    tokens = 0
+                    stats.deterministic_synthesized += 1
+            else:
+                synthesis = _synthesize_deterministic(company, events, today)
+                used_model = "deterministic-v1"
+                tokens = 0
+                stats.deterministic_synthesized += 1
+
+            missing = set(synthesis.cited_event_ids) - event_id_set
+            if missing:
+                raise ValueError(f"Invalid cited_event_ids: {sorted(missing)}")
+
+            win_id = existing_entry[0] if existing_entry else f"win_{cid_s.removeprefix('cmp_')}"
+            trace_id = f"trc_{win_id.removeprefix('win_')}"
+            pending_records.append(
+                {
+                    "window_id": win_id,
+                    "trace_id": trace_id,
+                    "company_id": cid_s,
+                    "synthesis": synthesis,
+                    "model_version": used_model,
+                    "token_count": tokens,
+                }
+            )
+        except Exception as exc:  # noqa: BLE001
+            stats.errors += 1
+            logger.error("Failed synthesizing window for %s: %s", company.canonical_name, exc)
+
+    if pending_records:
+        stats.windows_created = batch_upsert_buying_windows(pending_records, chunk_size=500)
+
+    return stats
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Synthesize cited Buying Windows & Reasoning Traces."
     )
     parser.add_argument("--mode", choices=("auto", "gemini", "deterministic"), default="auto")
-    parser.add_argument("--lookback-days", type=int, default=180)
-    parser.add_argument("--max-companies", type=int, default=500)
+    parser.add_argument("--lookback-days", type=int, default=365)
+    parser.add_argument("--max-companies", type=int, default=5000)
     parser.add_argument(
         "--force",
         action="store_true",

@@ -13,7 +13,7 @@ from models import SignalEventIn
 logger = logging.getLogger(__name__)
 
 CT_V2_URL = "https://clinicaltrials.gov/api/v2/studies"
-DEFAULT_HEADERS = {"User-Agent": "RevenueIntelEngine/0.1 (public-record-pipeline)"}
+DEFAULT_HEADERS = {"User-Agent": "SignalLedgerEngine/0.2 (public-record-pipeline)"}
 CT_FIELDS = (
     "NCTId|BriefTitle|OverallStatus|Phase|StudyType|EnrollmentCount|"
     "LeadSponsorName|LeadSponsorClass|Condition|LastUpdatePostDate|"
@@ -39,12 +39,23 @@ def _truncate(text: str, max_len: int) -> str:
     return cleaned if len(cleaned) <= max_len else f"{cleaned[: max_len - 3].rstrip()}..."
 
 
-def fetch_clinical_trials(limit: int = 75, days_back: int = 90) -> list[SignalEventIn]:
+def fetch_clinical_trials(
+    limit: int = 4500,
+    days_back: int = 365,
+    max_pages: int = 5,
+    incremental: bool = False,
+) -> list[SignalEventIn]:
     """
-    Fetches recently updated industry-sponsored Phase 2 / Phase 3 interventional
-    trials from ClinicalTrials.gov API v2 (no API key required).
+    Fetches industry-sponsored interventional Phase 2 & Phase 3 trials from
+    ClinicalTrials.gov API v2 using nextPageToken cursor pagination (pageSize=1000).
+    Defaults to 12 months / up to 5 pages (4,000-5,000 studies); set incremental=True
+    for fast 14-day daily cron syncs.
     """
-    cutoff = (date.today() - timedelta(days=max(14, days_back))).isoformat()
+    effective_days = min(days_back, 14) if incremental else max(14, days_back)
+    effective_max_pages = 1 if incremental else max(1, min(10, max_pages))
+    effective_limit = min(limit, 1000) if incremental else limit
+
+    cutoff = (date.today() - timedelta(days=effective_days)).isoformat()
     advanced_filter = (
         f"AREA[LeadSponsorClass]INDUSTRY AND AREA[StudyType]INTERVENTIONAL "
         f"AND (AREA[Phase]PHASE2 OR AREA[Phase]PHASE3) "
@@ -53,13 +64,14 @@ def fetch_clinical_trials(limit: int = 75, days_back: int = 90) -> list[SignalEv
 
     events: list[SignalEventIn] = []
     next_token: str | None = None
-    page_size = min(100, max(10, limit))
+    page_size = min(1000, max(10, effective_limit))
+    pages_fetched = 0
 
     with httpx.Client(timeout=30.0, headers=DEFAULT_HEADERS) as client:
-        while len(events) < limit:
+        while len(events) < effective_limit and pages_fetched < effective_max_pages:
             params: dict[str, Any] = {
                 "filter.advanced": advanced_filter,
-                "filter.overallStatus": "RECRUITING,NOT_YET_RECRUITING,ACTIVE_NOT_RECRUITING",
+                "filter.overallStatus": "RECRUITING,ACTIVE_NOT_RECRUITING,NOT_YET_RECRUITING",
                 "sort": "LastUpdatePostDate:desc",
                 "fields": CT_FIELDS,
                 "pageSize": page_size,
@@ -71,6 +83,7 @@ def fetch_clinical_trials(limit: int = 75, days_back: int = 90) -> list[SignalEv
             if resp is None:
                 break
 
+            pages_fetched += 1
             payload = resp.json()
             studies = payload.get("studies", [])
             if not studies:
@@ -80,30 +93,35 @@ def fetch_clinical_trials(limit: int = 75, days_back: int = 90) -> list[SignalEv
                 event = _parse_study(study)
                 if event is not None:
                     events.append(event)
-                if len(events) >= limit:
+                if len(events) >= effective_limit:
                     break
 
             next_token = payload.get("nextPageToken")
             if not next_token:
                 break
-            time.sleep(1.0)  # Respect ClinicalTrials.gov robots.txt Crawl-delay: 1
+            time.sleep(0.35)
 
-    logger.info("ClinicalTrials.gov fetched %d industry Phase 2/3 trial signals.", len(events))
+    logger.info(
+        "ClinicalTrials.gov fetched %d industry Phase 2/3 studies across %d page(s).",
+        len(events),
+        pages_fetched,
+    )
     return events
 
 
 def _get_with_retry(
-    client: httpx.Client, url: str, params: dict[str, Any], retries: int = 3
+    client: httpx.Client, url: str, params: dict[str, Any], retries: int = 4
 ) -> httpx.Response | None:
     for attempt in range(retries):
         try:
             resp = client.get(url, params=params)
             if resp.status_code in (429, 500, 502, 503, 504):
-                wait_s = 2 ** (attempt + 1)
+                retry_after = resp.headers.get("Retry-After", "").strip()
+                wait_s = int(retry_after) if retry_after.isdigit() else 2 ** (attempt + 1)
                 logger.warning(
                     "ClinicalTrials HTTP %s; retrying in %ds...", resp.status_code, wait_s
                 )
-                time.sleep(wait_s)
+                time.sleep(min(wait_s, 30))
                 continue
             resp.raise_for_status()
             return resp
@@ -160,7 +178,8 @@ def _parse_study(study: dict[str, Any]) -> SignalEventIn | None:
     brief_title = (ident.get("briefTitle") or "Clinical Trial").strip()
     enrollment = (design_mod.get("enrollmentInfo") or {}).get("count")
     primary_completion = (status_mod.get("primaryCompletionDateStruct") or {}).get("date")
-    conditions = ", ".join((cond_mod.get("conditions") or [])[:3])
+    conditions_list = (cond_mod.get("conditions") or [])[:3]
+    conditions = ", ".join(conditions_list)
     city, state = _extract_us_location(proto)
 
     title = _truncate(f"{phase_label} Trial ({nct_id}, {overall_status}): {brief_title}", 240)
@@ -177,6 +196,7 @@ def _parse_study(study: dict[str, Any]) -> SignalEventIn | None:
     ]
     summary = " ".join(p for p in summary_parts if p)
 
+    # Compact raw_payload keeps PostgreSQL storage lean across 4,000+ studies
     sanitized_payload = {
         "nct_id": nct_id,
         "sponsor": sponsor,
@@ -184,7 +204,7 @@ def _parse_study(study: dict[str, Any]) -> SignalEventIn | None:
         "overall_status": status_mod.get("overallStatus"),
         "last_update_post_date": event_date,
         "enrollment": enrollment,
-        "conditions": cond_mod.get("conditions") or [],
+        "conditions": conditions_list,
         "primary_completion_date": primary_completion,
     }
 

@@ -43,9 +43,9 @@ jobs:
         working-directory: pipeline
         run: uv sync --frozen || uv sync
 
-      - name: Run async multi-source ingestion + entity dedupe + buying windows
+      - name: Run Healthcare-only daily ingestion + entity resolution + buying windows
         if: steps.check_secret.outputs.configured == 'true'
-        run: uv run --project pipeline python pipeline/async_ingest.py --sources all --limit 60 --full-refresh
+        run: uv run --project pipeline python pipeline/daily_ingest.py --incremental --days-back 14
 
       - name: Evaluate active BYOS autonomous watchers
         if: steps.check_secret.outputs.configured == 'true'

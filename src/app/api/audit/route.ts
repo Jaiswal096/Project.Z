@@ -7,8 +7,7 @@ import type { ProspectListItem, Vertical } from '@/lib/db/types';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const VALID_VERTICALS: Vertical[] = ['healthcare', 'tech_infra', 'public_infra'];
-const VALID_VERTICAL_SET = new Set<Vertical>(VALID_VERTICALS);
+const HEALTHCARE_VERTICAL: Vertical[] = ['healthcare'];
 
 const RATE_LIMIT_MAX_REQUESTS = 12;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
@@ -86,81 +85,37 @@ function checkAndRecordRateLimit(
   return { allowed: true };
 }
 
-const VERTICAL_KEYWORD_BANK: Record<Vertical, string[]> = {
-  healthcare: [
-    'fda',
-    'clinical',
-    'trial',
-    'biotech',
-    'pharma',
-    'medical',
-    'device',
-    'patient',
-    'hospital',
-    'health',
-    'diagnostic',
-    'regulatory',
-    'qms',
-    'hipaa',
-    'ehr',
-    'lab',
-    'life sciences',
-    'therapeutic',
-    'cro',
-    'surgical',
-    'medtech'
-  ],
-  tech_infra: [
-    'cloud',
-    'kubernetes',
-    'terraform',
-    'devops',
-    'security',
-    'soc 2',
-    'soc2',
-    'compliance',
-    'observability',
-    'api',
-    'developer',
-    'infra',
-    'infrastructure',
-    'saas',
-    'ai',
-    'llm',
-    'agent',
-    'mcp',
-    'cybersecurity',
-    'identity',
-    'sso',
-    'data',
-    'pipeline',
-    'github',
-    'ci/cd'
-  ],
-  public_infra: [
-    'construction',
-    'contractor',
-    'federal',
-    'government',
-    'defense',
-    'dod',
-    'procurement',
-    'logistics',
-    'fleet',
-    'freight',
-    'manufacturing',
-    'supply chain',
-    'energy',
-    'grid',
-    'utilities',
-    'infrastructure',
-    'industrial',
-    'equipment',
-    'safety',
-    'osha',
-    'erp'
-  ]
-};
+const HEALTHCARE_KEYWORDS = [
+  'fda',
+  '510k',
+  '510(k)',
+  'pma',
+  'de novo',
+  'clinical',
+  'trial',
+  'phase 3',
+  'phase 2',
+  'biotech',
+  'pharma',
+  'biopharma',
+  'medical',
+  'device',
+  'medtech',
+  'hospital',
+  'diagnostic',
+  'regulatory',
+  'qms',
+  'capa',
+  'cgmp',
+  'recall',
+  'eclinical',
+  'cro',
+  'rwe',
+  'patient',
+  'surgical',
+  'life sciences',
+  'therapeutic'
+] as const;
 
 function normalizeInputUrl(raw: string): URL | null {
   const trimmed = raw.trim();
@@ -216,7 +171,7 @@ async function fetchWebsiteSnapshot(url: URL): Promise<{
       maxRedirects: 3,
       init: {
         method: 'GET',
-        signal: AbortSignal.timeout(3500),
+        signal: AbortSignal.timeout(950),
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -253,61 +208,27 @@ function extractIcpDeterministic(
   const corpus =
     `${url.hostname} ${snapshot.title} ${snapshot.description} ${snapshot.bodyText}`.toLowerCase();
 
-  const scores: Record<Vertical, { score: number; hits: string[] }> = {
-    healthcare: { score: 0, hits: [] },
-    tech_infra: { score: 0, hits: [] },
-    public_infra: { score: 0, hits: [] }
-  };
-
-  for (const vertical of VALID_VERTICALS) {
-    for (const kw of VERTICAL_KEYWORD_BANK[vertical]) {
-      if (corpus.includes(kw)) {
-        scores[vertical].score += 1;
-        scores[vertical].hits.push(kw);
-      }
-    }
-  }
-
-  const ranked = VALID_VERTICALS.map((v) => ({ vertical: v, ...scores[v] })).toSorted(
-    (a, b) => b.score - a.score
-  );
-
-  const topVerticals: Vertical[] =
-    ranked[0].score > 0
-      ? ranked
-          .filter((r) => r.score > 0)
-          .slice(0, 2)
-          .map((r) => r.vertical)
-      : ['tech_infra', 'healthcare', 'public_infra'];
-
-  const matchedKeywords = Array.from(new Set(ranked.flatMap((r) => r.hits))).slice(0, 8);
-
-  const primary = topVerticals[0];
-  const defaultBuyers: Record<Vertical, string[]> = {
-    healthcare: [
-      'VP of Clinical Operations',
-      'VP of Quality & Regulatory',
-      'Head of Commercialization'
-    ],
-    tech_infra: ['VP of Engineering', 'CISO', 'Head of Platform & Infrastructure'],
-    public_infra: ['VP of Operations', 'Director of Program Management', 'Chief Financial Officer']
-  };
+  const matchedKeywords = HEALTHCARE_KEYWORDS.filter((kw) => corpus.includes(kw)).slice(0, 8);
 
   const whatTheySell =
     snapshot.description ||
     snapshot.title ||
-    `B2B software and operational solutions for ${primary.replace('_', ' ')} teams`;
+    'Commercial technology and operational solutions for MedTech & BioPharma teams';
 
   return {
     sellerName,
     whatTheySell: whatTheySell.slice(0, 220),
-    targetBuyers: defaultBuyers[primary],
-    verticals: topVerticals,
+    targetBuyers: [
+      'VP of Clinical Operations',
+      'VP of Quality & Regulatory',
+      'Head of Commercialization'
+    ],
+    verticals: HEALTHCARE_VERTICAL,
     keywords:
       matchedKeywords.length > 0
         ? matchedKeywords
-        : [primary.replace('_', ' '), 'compliance', 'operations'],
-    outreachAngle: `Anchor outreach to verified public-record milestones opening budget for ${sellerName}.`
+        : ['clinical', 'fda', 'qms', 'regulatory', 'commercialization'],
+    outreachAngle: `Anchor outreach to verified FDA clearances, PMA approvals, recalls, or Phase 2/3 clinical milestones opening budget for ${sellerName}.`
   };
 }
 
@@ -328,10 +249,10 @@ async function extractIcpWithGemini(
     : `Page Text Excerpt: ${snapshot.bodyText.slice(0, 2200)}`;
 
   const prompt = [
-    'Analyze this B2B company website and return strict JSON describing what they sell and which of our three public-record verticals best match their buyers.',
-    'Allowed verticals ONLY: "healthcare", "tech_infra", "public_infra".',
+    'Analyze this B2B company website for how they sell into MedTech, BioPharma, CRO, or eClinical buyers, and return strict JSON.',
+    'Target vertical MUST be ["healthcare"].',
     'Return JSON with exact keys:',
-    '{"sellerName": string, "whatTheySell": string (max 180 chars), "targetBuyers": string[] (2-4 job titles), "verticals": ("healthcare"|"tech_infra"|"public_infra")[] (1-2 best fits), "keywords": string[] (5-8 buyer trigger keywords), "outreachAngle": string (1 crisp sentence)}',
+    '{"sellerName": string, "whatTheySell": string (max 180 chars), "targetBuyers": string[] (2-4 MedTech/BioPharma buyer job titles), "verticals": ["healthcare"], "keywords": string[] (5-8 buyer trigger keywords aligned with FDA 510(k)/PMA/recalls or Phase 2/3 clinical trials), "outreachAngle": string (1 crisp sentence)}',
     '',
     `URL: ${url.toString()}`,
     `Brand Host: ${url.hostname}`,
@@ -343,7 +264,7 @@ async function extractIcpWithGemini(
   try {
     const resp = await fetch(endpoint, {
       method: 'POST',
-      signal: AbortSignal.timeout(14_000),
+      signal: AbortSignal.timeout(4500),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
@@ -364,10 +285,7 @@ async function extractIcpWithGemini(
     const parsed = JSON.parse(
       rawText.replace(/^```(?:json)?\s*|\s*```$/g, '').trim()
     ) as Partial<ExtractedIcp>;
-    const cleanVerticals = (Array.isArray(parsed.verticals) ? parsed.verticals : []).filter(
-      (v): v is Vertical => VALID_VERTICAL_SET.has(v as Vertical)
-    );
-    if (!parsed.sellerName || !parsed.whatTheySell || cleanVerticals.length === 0) {
+    if (!parsed.sellerName || !parsed.whatTheySell) {
       return null;
     }
 
@@ -377,8 +295,8 @@ async function extractIcpWithGemini(
       targetBuyers:
         Array.isArray(parsed.targetBuyers) && parsed.targetBuyers.length > 0
           ? parsed.targetBuyers.map(String).slice(0, 4)
-          : ['VP of Operations', 'VP of Engineering'],
-      verticals: cleanVerticals.slice(0, 2),
+          : ['VP of Clinical Operations', 'VP of Quality & Regulatory'],
+      verticals: HEALTHCARE_VERTICAL,
       keywords: Array.isArray(parsed.keywords)
         ? parsed.keywords.map(String).filter(Boolean).slice(0, 8)
         : [],
@@ -437,7 +355,7 @@ export async function POST(request: NextRequest) {
     const parsedUrl = normalizeInputUrl(body.url);
     if (!parsedUrl) {
       return NextResponse.json(
-        { error: 'Enter a valid public website URL (e.g., medtronic.com or datadoghq.com).' },
+        { error: 'Enter a valid public website URL (e.g., medtronic.com or veeva.com).' },
         { status: 400 }
       );
     }
@@ -471,16 +389,16 @@ export async function POST(request: NextRequest) {
 
     const repo = getRepository();
     const rawMatches: ProspectListItem[] = await repo.matchAccountsForIcp({
-      verticals: icp.verticals,
+      verticals: HEALTHCARE_VERTICAL,
       keywords: icp.keywords,
       limit
     });
 
-    // Guarantee a full set of `limit` distinct live accounts
+    // Guarantee a full set of `limit` distinct Healthcare accounts
     if (rawMatches.length < limit) {
       const fallback = await repo.matchAccountsForIcp({
-        verticals: VALID_VERTICALS,
-        keywords: icp.keywords,
+        verticals: HEALTHCARE_VERTICAL,
+        keywords: [],
         limit: limit + 4
       });
       const existingIds = new Set(rawMatches.map((m) => m.company.id));

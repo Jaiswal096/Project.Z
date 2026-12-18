@@ -21,7 +21,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Se
   const rawVert = pickOne(sp.vertical).trim().toLowerCase();
   const vertical: Vertical | 'all' = VALID_VERTICALS.has(rawVert as Vertical)
     ? (rawVert as Vertical)
-    : 'all';
+    : 'healthcare';
 
   const rawStatus = pickOne(sp.status).trim().toLowerCase();
   const status: WindowStatus | 'all' = VALID_STATUSES.has(rawStatus as WindowStatus)
@@ -48,7 +48,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Se
   const repo = getRepository();
   const [feed, stats] = await Promise.all([
     repo.listProspects({
-      vertical: vertical === 'all' ? undefined : vertical,
+      vertical,
       status: status === 'all' ? undefined : status,
       minConfidence: minConfidence > 0 ? minConfidence : undefined,
       search: search || undefined,

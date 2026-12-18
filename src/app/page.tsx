@@ -3,7 +3,6 @@ import { getRepository } from '@/lib/db/repository';
 import type { ProspectListItem, Vertical } from '@/lib/db/types';
 import { LiveAuditBox } from '@/features/audit/components/live-audit-box';
 import { SignalAccountCard } from '@/features/audit/components/signal-account-card';
-import { VERTICAL_LABELS } from '@/features/audit/types';
 import { SmoothScroll } from '@/components/smooth-scroll';
 import { SiteFooter } from '@/components/site-footer';
 import { BlurFade } from '@/components/ui/blur-fade';
@@ -12,20 +11,26 @@ import { NumberTicker } from '@/components/ui/number-ticker';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const VERTICAL_DESCRIPTIONS: Record<Vertical, { records: string; buyers: string }> = {
-  healthcare: {
-    records: 'openFDA 510(k) & De Novo clearances, ClinicalTrials.gov Phase 2/3 transitions',
-    buyers: 'VP Quality, Clinical Ops, MedTech Supply Chain & eClinical buyers'
+const HEALTHCARE_PILLARS = [
+  {
+    title: 'FDA Clearances & PMA',
+    badge: '510(k) · De Novo · PMA',
+    records: 'openFDA 510(k) clearances, De Novo grants, and Class III PMA approvals & supplements',
+    buyers: 'VP Quality & Regulatory, VP Manufacturing, ERP & MedTech Supply Chain leads'
   },
-  tech_infra: {
-    records: 'GitHub org IaC/SecOps/MCP commits, live DNS TXT/SSO stacks, Trust Center CNAMEs',
-    buyers: 'CISOs, VPs of Engineering, DevSecOps & Cloud Platform leads'
+  {
+    title: 'Phase 2 & 3 Industry Trials',
+    badge: 'ClinicalTrials.gov v2',
+    records: 'Commercial interventional Phase 2 & Phase 3 trials (Recruiting / Active)',
+    buyers: 'VP Clinical Operations, Head of Biometrics, CRO & eClinical platform buyers'
   },
-  public_infra: {
-    records: 'USASpending $1M+ federal prime awards, UEI-resolved contractors & capex timelines',
-    buyers: 'Program Directors, Operations VPs, Construction & Industrial CFOs'
+  {
+    title: 'Recalls & CGMP Displacement',
+    badge: 'Class I/II Enforcement',
+    records: 'openFDA device & drug recalls, CGMP enforcement actions, and MedWatch alerts',
+    buyers: 'Head of CAPA / Compliance, QA Remediation & competing commercial teams'
   }
-};
+] as const;
 
 export default async function LandingPage() {
   let stats: Record<Vertical, { companies: number; openWindows: number; signals: number }> = {
@@ -39,7 +44,7 @@ export default async function LandingPage() {
     const repo = getRepository();
     const [liveStats, feed] = await Promise.all([
       repo.getVerticalStats(),
-      repo.listProspects({ status: 'open', page: 1, pageSize: 3 })
+      repo.listProspects({ vertical: 'healthcare', status: 'open', page: 1, pageSize: 3 })
     ]);
     stats = liveStats;
     featuredProspects = feed.items;
@@ -47,9 +52,10 @@ export default async function LandingPage() {
     console.error('[LandingPage] Repository unavailable:', err);
   }
 
-  const totalCompanies = Object.values(stats).reduce((sum, v) => sum + v.companies, 0);
-  const totalSignals = Object.values(stats).reduce((sum, v) => sum + v.signals, 0);
-  const totalOpenWindows = Object.values(stats).reduce((sum, v) => sum + v.openWindows, 0);
+  const hcStats = stats.healthcare;
+  const totalCompanies = hcStats.companies;
+  const totalSignals = hcStats.signals;
+  const totalOpenWindows = hcStats.openWindows;
 
   return (
     <SmoothScroll>
@@ -72,7 +78,7 @@ export default async function LandingPage() {
                 SignalLedger
               </span>
               <span className='border-border bg-card text-muted-foreground hidden rounded border px-1.5 py-0.5 font-mono text-[10px] sm:inline-block'>
-                VERIFIED REVENUE INTEL
+                MEDTECH &amp; BIOPHARMA INTEL
               </span>
             </Link>
 
@@ -81,7 +87,7 @@ export default async function LandingPage() {
                 Live Windows
               </a>
               <a href='#verticals' className='hover:text-foreground hidden sm:inline'>
-                Verticals
+                Registries
               </a>
               <Link href='/dashboard/watchers' className='hover:text-foreground'>
                 BYOS Watchers
@@ -132,8 +138,8 @@ export default async function LandingPage() {
                 <div className='glass-card text-secondary-foreground inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[11px] tabular-nums'>
                   <span className='bg-signal-active size-1.5 rounded-full' />
                   <span>
-                    {totalSignals.toLocaleString()} verified public records ·{' '}
-                    {totalOpenWindows.toLocaleString()} open buying windows · Live Signal Graph
+                    {totalSignals.toLocaleString()} verified FDA &amp; clinical records ·{' '}
+                    {totalOpenWindows.toLocaleString()} open Healthcare buying windows
                   </span>
                 </div>
               </BlurFade>
@@ -145,7 +151,7 @@ export default async function LandingPage() {
                 transition={{ duration: 0.42, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
               >
                 <h1 className='text-foreground mx-auto mt-6 max-w-3xl text-4xl font-semibold tracking-[-0.03em] sm:text-6xl sm:leading-[1.06]'>
-                  Know which accounts are{' '}
+                  Know which life-sciences accounts are{' '}
                   <span className='font-serif font-normal italic'>about to buy.</span>
                 </h1>
               </BlurFade>
@@ -157,9 +163,9 @@ export default async function LandingPage() {
                 transition={{ duration: 0.42, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
               >
                 <p className='text-muted-foreground mx-auto mt-5 max-w-2xl text-base leading-relaxed sm:text-lg'>
-                  We chain dated operational records—FDA clearances, Phase 3 trials, federal
-                  contract awards, GitHub infra commits, and live DNS security shifts—into
-                  backtested buying windows with auditable reasoning traces.
+                  Built for MedTech, BioPharma, CRO, and eClinical commercial teams. We chain dated
+                  FDA 510(k) clearances, PMA approvals, Class I/II recalls, and Phase 2/3 clinical
+                  trials into backtested buying windows with auditable reasoning traces.
                 </p>
               </BlurFade>
 
@@ -245,17 +251,17 @@ export default async function LandingPage() {
                   Dated records. One verified reason to buy.
                 </h2>
                 <p className='text-muted-foreground mt-2 max-w-xl text-sm'>
-                  Zero fictional demos. Every card below is pulled live from the SignalLedger Signal
-                  Graph with direct links to FDA, ClinicalTrials.gov, USASpending, GitHub, and DNS
-                  sources.
+                  Zero fictional demos. Every card below is pulled live from the MedTech &amp;
+                  BioPharma Signal Graph with direct links to openFDA and ClinicalTrials.gov
+                  filings.
                 </p>
               </div>
 
               <Link
-                href='/dashboard/prospects'
+                href='/dashboard/prospects?vertical=healthcare'
                 className='text-foreground inline-flex shrink-0 items-center font-mono text-xs font-medium hover:underline'
               >
-                Explore all {totalOpenWindows} open windows →
+                Explore all {totalOpenWindows.toLocaleString()} open windows →
               </Link>
             </div>
 
@@ -273,59 +279,56 @@ export default async function LandingPage() {
             )}
           </section>
 
-          {/* Three Deep Verticals Breakdown */}
+          {/* Life-Sciences Signal Pillars */}
           <section id='verticals' className='border-border bg-card border-t py-16'>
             <div className='mx-auto max-w-6xl px-4 sm:px-6'>
               <p className='text-muted-foreground font-mono text-xs font-medium tracking-wider uppercase'>
-                Deep Domain Registries
+                Healthcare &amp; Life Sciences Signal Graph
               </p>
               <h2 className='text-foreground mt-2 text-2xl font-semibold tracking-tight sm:text-3xl'>
-                Built for the three highest-ACV operational markets.
+                Built exclusively for MedTech, BioPharma, CRO &amp; eClinical sellers.
               </h2>
 
               <div className='mt-8 grid gap-5 md:grid-cols-3'>
-                {(['healthcare', 'tech_infra', 'public_infra'] as Vertical[]).map((vertical) => {
-                  const vStats = stats[vertical];
-                  const meta = VERTICAL_DESCRIPTIONS[vertical];
-                  return (
-                    <div
-                      key={vertical}
-                      className='border-border bg-background flex flex-col justify-between rounded-xl border p-5'
-                    >
-                      <div>
-                        <div className='flex items-center justify-between'>
-                          <h3 className='text-foreground text-base font-semibold tracking-tight'>
-                            {VERTICAL_LABELS[vertical]}
-                          </h3>
-                          <span className='border-border bg-card text-secondary-foreground rounded border px-2 py-0.5 font-mono text-[11px]'>
-                            {vStats.openWindows} open
-                          </span>
-                        </div>
-
-                        <p className='text-muted-foreground mt-3 text-xs leading-relaxed'>
-                          <span className='text-foreground font-medium'>Records tracked: </span>
-                          {meta.records}.
-                        </p>
-                        <p className='text-muted-foreground mt-2 text-xs leading-relaxed'>
-                          <span className='text-foreground font-medium'>Target buyers: </span>
-                          {meta.buyers}.
-                        </p>
-                      </div>
-
-                      <div className='border-border/80 text-muted-foreground mt-5 flex items-center justify-between border-t pt-3 font-mono text-[11px]'>
-                        <span>
-                          {vStats.companies} companies · {vStats.signals} signals
+                {HEALTHCARE_PILLARS.map((pillar) => (
+                  <div
+                    key={pillar.title}
+                    className='border-border bg-background flex flex-col justify-between rounded-xl border p-5'
+                  >
+                    <div>
+                      <div className='flex items-center justify-between gap-2'>
+                        <h3 className='text-foreground text-base font-semibold tracking-tight'>
+                          {pillar.title}
+                        </h3>
+                        <span className='border-border bg-card text-secondary-foreground shrink-0 rounded border px-2 py-0.5 font-mono text-[10px]'>
+                          {pillar.badge}
                         </span>
-                        <Link
-                          href={`/dashboard/prospects?vertical=${vertical}`}
-                          className='text-foreground font-medium hover:underline'
-                        >
-                          Filter →
-                        </Link>
                       </div>
+
+                      <p className='text-muted-foreground mt-3 text-xs leading-relaxed'>
+                        <span className='text-foreground font-medium'>Records tracked: </span>
+                        {pillar.records}.
+                      </p>
+                      <p className='text-muted-foreground mt-2 text-xs leading-relaxed'>
+                        <span className='text-foreground font-medium'>Target buyers: </span>
+                        {pillar.buyers}.
+                      </p>
                     </div>
-                  );
-                })}
+
+                    <div className='border-border/80 text-muted-foreground mt-5 flex items-center justify-between border-t pt-3 font-mono text-[11px]'>
+                      <span>
+                        {hcStats.companies.toLocaleString()} accounts ·{' '}
+                        {hcStats.openWindows.toLocaleString()} open
+                      </span>
+                      <Link
+                        href='/dashboard/prospects?vertical=healthcare'
+                        className='text-foreground font-medium hover:underline'
+                      >
+                        Browse →
+                      </Link>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </section>

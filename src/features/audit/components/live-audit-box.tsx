@@ -12,9 +12,9 @@ import { SignalAccountCard } from './signal-account-card';
 const SCAN_STEPS = ['Reading positioning', 'Extracting ICP', 'Ranking live windows'] as const;
 
 const PRESET_DOMAINS = [
-  { label: 'medtronic.com', tag: 'Healthcare' },
-  { label: 'datadoghq.com', tag: 'Tech Infra' },
-  { label: 'palantir.com', tag: 'Public & Defense' }
+  { label: 'medtronic.com', tag: 'MedTech' },
+  { label: 'veeva.com', tag: 'eClinical / QMS' },
+  { label: 'iqvia.com', tag: 'CRO & RWE' }
 ];
 
 export function LiveAuditBox() {
@@ -38,7 +38,7 @@ export function LiveAuditBox() {
   async function runAudit(targetUrl: string) {
     const trimmed = targetUrl.trim();
     if (!trimmed) {
-      setError('Enter a company domain such as medtronic.com or datadoghq.com.');
+      setError('Enter a MedTech or BioPharma company domain such as medtronic.com or veeva.com.');
       return;
     }
 
@@ -335,8 +335,8 @@ export function LiveAuditBox() {
             {/* Action Bar into Full Workspace */}
             <div className='glass-card flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs'>
               <span className='text-muted-foreground'>
-                Every signal above is linked to its primary government, clinical, DNS, or GitHub
-                source with full reasoning traces.
+                Every signal above is linked to its primary openFDA or ClinicalTrials.gov filing
+                with full reasoning traces.
               </span>
               <div className='flex items-center gap-3'>
                 <Link

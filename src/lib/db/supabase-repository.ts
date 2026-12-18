@@ -147,40 +147,96 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
     const page = Math.max(1, params.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, params.pageSize ?? 25));
     const search = params.search?.trim().toLowerCase() ?? '';
+    const targetVertical: Vertical = params.vertical ?? 'healthcare';
+
+    const selectCols =
+      'id, company_id, status, window_open_date, window_close_date, why_now, confidence_score, cited_event_ids, decision_maker_roles, created_at, updated_at, companies!inner(id, canonical_name, normalized_name, domain, vertical, hq_city, hq_state, uei_or_ein, employee_band, created_at, updated_at)';
+
+    // Server-side trigram ILIKE search across all indexed Healthcare rows
+    if (search) {
+      const safeTerm = search.replace(/[%_*,()\\]/g, ' ').trim();
+      const pattern = `%${safeTerm}%`;
+      if (safeTerm) {
+        const [compMatches, winMatches] = await Promise.all([
+          this.sb
+            .from('companies')
+            .select('id')
+            .eq('vertical', targetVertical)
+            .or(`canonical_name.ilike.${pattern},domain.ilike.${pattern}`)
+            .limit(200),
+          this.sb
+            .from('buying_windows')
+            .select(selectCols)
+            .eq('companies.vertical', targetVertical)
+            .ilike('why_now', pattern)
+            .order('confidence_score', { ascending: false })
+            .limit(200)
+        ]);
+
+        if (compMatches.error) {
+          throw new Error(`Supabase search companies failed: ${compMatches.error.message}`);
+        }
+        if (winMatches.error) {
+          throw new Error(`Supabase search buying_windows failed: ${winMatches.error.message}`);
+        }
+
+        const matchedCompanyIds = (compMatches.data ?? []).map((c) => String(c.id));
+        const extraByCompany =
+          matchedCompanyIds.length > 0
+            ? await this.sb
+                .from('buying_windows')
+                .select(selectCols)
+                .eq('companies.vertical', targetVertical)
+                .in('company_id', matchedCompanyIds)
+                .order('confidence_score', { ascending: false })
+                .limit(200)
+            : { data: [], error: null };
+
+        if (extraByCompany.error) {
+          throw new Error(`Supabase search windows failed: ${extraByCompany.error.message}`);
+        }
+
+        const dedupedByWindowId = new Map<string, (typeof winMatches.data)[number]>();
+        for (const row of [...(extraByCompany.data ?? []), ...(winMatches.data ?? [])]) {
+          dedupedByWindowId.set(String(row.id), row);
+        }
+
+        const filtered = Array.from(dedupedByWindowId.values())
+          .filter((row) => {
+            if (params.status && row.status !== params.status) return false;
+            if (
+              typeof params.minConfidence === 'number' &&
+              Number(row.confidence_score) < params.minConfidence
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .toSorted(
+            (a, b) =>
+              Number(b.confidence_score) - Number(a.confidence_score) ||
+              String(b.updated_at).localeCompare(String(a.updated_at))
+          );
+
+        const total = filtered.length;
+        const slice = filtered.slice((page - 1) * pageSize, page * pageSize);
+        const items = await this.attachSignalsToWindows(
+          slice.map((row) => ({ company: mapCompany(row.companies), activeWindow: mapWindow(row) }))
+        );
+        return { items, total, page, pageSize };
+      }
+    }
 
     let query = this.sb
       .from('buying_windows')
-      .select(
-        'id, company_id, status, window_open_date, window_close_date, why_now, confidence_score, cited_event_ids, decision_maker_roles, created_at, updated_at, companies!inner(id, canonical_name, normalized_name, domain, vertical, hq_city, hq_state, uei_or_ein, employee_band, created_at, updated_at)',
-        { count: 'exact' }
-      )
+      .select(selectCols, { count: 'exact' })
+      .eq('companies.vertical', targetVertical)
       .order('confidence_score', { ascending: false })
       .order('updated_at', { ascending: false });
 
-    if (params.vertical) query = query.eq('companies.vertical', params.vertical);
     if (params.status) query = query.eq('status', params.status);
     if (typeof params.minConfidence === 'number') {
       query = query.gte('confidence_score', params.minConfidence);
-    }
-
-    // For free-text search across both company + why_now, filter server-side over top slice
-    if (search) {
-      const { data, error } = await query.limit(500);
-      if (error) throw new Error(`Supabase listProspects failed: ${error.message}`);
-
-      const filtered = (data ?? []).filter((row) => {
-        const c = Array.isArray(row.companies) ? row.companies[0] : row.companies;
-        const hay =
-          `${c?.canonical_name ?? ''} ${c?.domain ?? ''} ${row.why_now ?? ''}`.toLowerCase();
-        return hay.includes(search);
-      });
-
-      const total = filtered.length;
-      const slice = filtered.slice((page - 1) * pageSize, page * pageSize);
-      const items = await this.attachSignalsToWindows(
-        slice.map((row) => ({ company: mapCompany(row.companies), activeWindow: mapWindow(row) }))
-      );
-      return { items, total, page, pageSize };
     }
 
     const from = (page - 1) * pageSize;
@@ -277,29 +333,66 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
 
   async matchAccountsForIcp(query: IcpMatchQuery): Promise<ProspectListItem[]> {
     const limit = Math.min(10, Math.max(1, query.limit ?? 3));
-    const verticals: Vertical[] =
-      query.verticals.length > 0 ? query.verticals : ['healthcare', 'tech_infra', 'public_infra'];
+    const verticals: Vertical[] = query.verticals.length > 0 ? query.verticals : ['healthcare'];
+    const keywords = Array.from(
+      new Set(query.keywords.map((k) => k.toLowerCase().trim()).filter((k) => k.length >= 3))
+    );
 
-    const { data, error } = await this.sb
+    const selectCols =
+      'id, company_id, status, window_open_date, window_close_date, why_now, confidence_score, cited_event_ids, decision_maker_roles, created_at, updated_at, companies!inner(id, canonical_name, normalized_name, domain, vertical, hq_city, hq_state, uei_or_ein, employee_band, created_at, updated_at)';
+
+    const topPromise = this.sb
       .from('buying_windows')
-      .select(
-        'id, company_id, status, window_open_date, window_close_date, why_now, confidence_score, cited_event_ids, decision_maker_roles, created_at, updated_at, companies!inner(id, canonical_name, normalized_name, domain, vertical, hq_city, hq_state, uei_or_ein, employee_band, created_at, updated_at)'
-      )
+      .select(selectCols)
       .in('status', ['open', 'closing'])
       .in('companies.vertical', verticals)
       .order('confidence_score', { ascending: false })
-      .limit(50);
+      .limit(60);
 
-    if (error) throw new Error(`Supabase matchAccountsForIcp failed: ${error.message}`);
+    const kwPromises = keywords.slice(0, 3).map((kw) => {
+      const safeKw = kw.replace(/[%_*,()\\]/g, ' ').trim();
+      if (!safeKw) return Promise.resolve({ data: [], error: null });
+      return this.sb
+        .from('buying_windows')
+        .select(selectCols)
+        .in('status', ['open', 'closing'])
+        .in('companies.vertical', verticals)
+        .ilike('why_now', `%${safeKw}%`)
+        .order('confidence_score', { ascending: false })
+        .limit(15);
+    });
+
+    const [topRes, ...kwResults] = await Promise.all([topPromise, ...kwPromises]);
+    if (topRes.error)
+      throw new Error(`Supabase matchAccountsForIcp failed: ${topRes.error.message}`);
+
+    const seenCompanyIds = new Set<string>();
+    const pool: Array<{ company: Company; activeWindow: BuyingWindow; preScore: number }> = [];
+
+    for (const res of [topRes, ...kwResults]) {
+      for (const row of res.data ?? []) {
+        const company = mapCompany(row.companies);
+        if (seenCompanyIds.has(company.id)) continue;
+        seenCompanyIds.add(company.id);
+        const activeWindow = mapWindow(row);
+        const text = `${company.canonicalName} ${activeWindow.whyNow}`.toLowerCase();
+        const hits = keywords.reduce((acc, kw) => acc + (text.includes(kw) ? 1 : 0), 0);
+        pool.push({
+          company,
+          activeWindow,
+          preScore: activeWindow.confidenceScore + hits * 0.15
+        });
+      }
+    }
+
+    const topCandidates = pool
+      .toSorted((a, b) => b.preScore - a.preScore)
+      .slice(0, Math.max(limit * 3, 9));
 
     const hydrated = await this.attachSignalsToWindows(
-      (data ?? []).map((row) => ({
-        company: mapCompany(row.companies),
-        activeWindow: mapWindow(row)
-      }))
+      topCandidates.map(({ company, activeWindow }) => ({ company, activeWindow }))
     );
 
-    const keywords = query.keywords.map((k) => k.toLowerCase().trim()).filter(Boolean);
     return hydrated
       .map((item) => {
         const hay = `${item.company.canonicalName} ${item.activeWindow.whyNow} ${item.recentSignals
@@ -398,11 +491,11 @@ export class SupabaseWatcherRepository implements WatcherRepository {
 
   async evaluateRuleSpec(spec: WatcherRuleSpec, limit = 25): Promise<WatcherEvaluationResult> {
     const t0 = Date.now();
-    const verticals: Vertical[] =
-      spec.verticals.length > 0 ? spec.verticals : ['healthcare', 'tech_infra', 'public_infra'];
+    const verticals: Vertical[] = spec.verticals.length > 0 ? spec.verticals : ['healthcare'];
     const statuses: WindowStatus[] = spec.statuses.length > 0 ? spec.statuses : ['open', 'closing'];
+    const allowedStatesList = spec.states.map((s) => s.trim().toUpperCase()).filter(Boolean);
 
-    const { data, error } = await this.sb
+    let winQuery = this.sb
       .from('buying_windows')
       .select('*, companies!inner(*)')
       .in('companies.vertical', verticals)
@@ -410,6 +503,12 @@ export class SupabaseWatcherRepository implements WatcherRepository {
       .gte('confidence_score', spec.minConfidence)
       .order('confidence_score', { ascending: false })
       .limit(300);
+
+    if (allowedStatesList.length > 0) {
+      winQuery = winQuery.in('companies.hq_state', allowedStatesList);
+    }
+
+    const { data, error } = await winQuery;
 
     if (error) throw new Error(error.message);
     const rows = data ?? [];

@@ -20,9 +20,9 @@ interface WatchersStudioProps {
 }
 
 const EXAMPLE_PROMPTS = [
-  'Alert me when Healthcare companies get an FDA 510(k) clearance or Phase 3 trial with >= 80% confidence',
-  'Watch Tech Infrastructure accounts with a live Trust Center or DNS security stack',
-  'Track federal prime contract awards in VA, TX, or CA with >= 85% confidence in the last 90 days'
+  'Alert me when MedTech accounts get an FDA 510(k) clearance, De Novo grant, or PMA approval with >= 80% confidence',
+  'Watch BioPharma sponsors running Phase 3 clinical trials updated in the last 60 days',
+  'Track medical device Class I/II recalls or CGMP enforcement actions in CA, MA, or MN'
 ];
 
 export function WatchersStudio({ initialRules }: WatchersStudioProps) {

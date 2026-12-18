@@ -11,6 +11,7 @@ if (typeof window !== 'undefined') {
 export const VALID_SIGNAL_TYPES = [
   'fda_510k_clearance',
   'fda_de_novo_grant',
+  'fda_pma_approval',
   'clinical_trial_phase3',
   'clinical_trial_phase2',
   'federal_contract_award',

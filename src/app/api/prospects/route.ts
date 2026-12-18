@@ -20,10 +20,10 @@ export async function GET(request: NextRequest) {
     const sp = request.nextUrl.searchParams;
 
     const rawVertical = sp.get('vertical')?.trim().toLowerCase();
-    const vertical =
-      rawVertical && rawVertical !== 'all' && VALID_VERTICALS.has(rawVertical as Vertical)
+    const vertical: Vertical =
+      rawVertical && VALID_VERTICALS.has(rawVertical as Vertical)
         ? (rawVertical as Vertical)
-        : undefined;
+        : 'healthcare';
 
     const rawStatus = sp.get('status')?.trim().toLowerCase();
     const status =
