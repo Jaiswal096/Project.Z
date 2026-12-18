@@ -5,6 +5,10 @@ import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import { WorkspaceNav } from '@/components/workspace-nav';
 import {
+  WarningLetterDetails,
+  WarningLetterRemediationPill
+} from '@/components/warning-letter-badges';
+import {
   formatShortMonospaceDate,
   formatSignalLabel,
   VERTICAL_LABELS
@@ -276,6 +280,7 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                 <ol className='border-border/90 relative mt-6 space-y-5 border-l-2 pl-6'>
                   {displayedSignals.map((sig, idx) => {
                     const isCited = citedIdSet.has(sig.id);
+                    const isWarningLetter = sig.signalType === 'fda_warning_letter';
                     const sourceHost = extractSourceHost(sig.sourceUrl);
                     return (
                       <li
@@ -284,11 +289,13 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                       >
                         <span
                           className={`ring-background absolute top-5 -left-[31px] h-3.5 w-3.5 rounded-full border-2 ring-4 ${
-                            idx === 0 && isCited
-                              ? 'border-signal-active bg-signal-active'
-                              : isCited
-                                ? 'border-primary bg-primary'
-                                : 'border-muted-foreground/50 bg-card'
+                            isWarningLetter
+                              ? 'border-destructive bg-destructive'
+                              : idx === 0 && isCited
+                                ? 'border-signal-active bg-signal-active'
+                                : isCited
+                                  ? 'border-primary bg-primary'
+                                  : 'border-muted-foreground/50 bg-card'
                           }`}
                         />
 
@@ -297,9 +304,15 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                             <span className='border-border bg-card text-foreground rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums'>
                               {formatShortMonospaceDate(sig.eventDate)}
                             </span>
-                            <span className='text-muted-foreground font-mono text-[11px] tracking-wide uppercase'>
-                              {formatSignalLabel(sig.signalType)}
-                            </span>
+                            {isWarningLetter ? (
+                              <WarningLetterRemediationPill
+                                urgency={sig.warningMetadata?.remediationUrgency}
+                              />
+                            ) : (
+                              <span className='text-muted-foreground font-mono text-[11px] tracking-wide uppercase'>
+                                {formatSignalLabel(sig.signalType)}
+                              </span>
+                            )}
                             {isCited && (
                               <span className='bg-signal-active-soft text-signal-active rounded px-1.5 py-0.5 font-mono text-[10px] font-medium'>
                                 CITED TRIGGER
@@ -319,6 +332,13 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                           {sig.summary}
                         </p>
 
+                        {isWarningLetter && (
+                          <WarningLetterDetails
+                            meta={sig.warningMetadata}
+                            sourceUrl={sig.sourceUrl}
+                          />
+                        )}
+
                         <div className='border-border/70 mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5'>
                           <a
                             href={sig.sourceUrl}
@@ -326,7 +346,9 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                             rel='noreferrer'
                             className='text-foreground truncate font-mono text-[11px] font-medium hover:underline'
                           >
-                            Verify primary record ↗
+                            {isWarningLetter
+                              ? 'Read FDA Warning Letter ↗'
+                              : 'Verify primary record ↗'}
                           </a>
                           <span className='text-muted-foreground/75 font-mono text-[10px] tabular-nums'>
                             {sig.id} · ingested {sig.ingestedAt.slice(0, 10)}

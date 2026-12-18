@@ -1,6 +1,7 @@
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { SupabaseRevenueIntelRepository } from './supabase-repository';
+import { extractWarningMetadata } from './warning-metadata';
 import type {
   AccountDossier,
   BuyingWindow,
@@ -94,7 +95,8 @@ function mapSignal(row: any): SignalEvent {
     title: row.title,
     summary: row.summary,
     sourceUrl: row.source_url,
-    ingestedAt: row.ingested_at
+    ingestedAt: row.ingested_at,
+    warningMetadata: extractWarningMetadata(String(row.signal_type), row.raw_payload)
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -168,7 +170,7 @@ class SqliteRevenueIntelRepository implements RevenueIntelRepository {
       .all(...bindings, pageSize, offset) as Array<Record<string, unknown>>;
 
     const recentStmt = this.db.prepare(
-      `SELECT id, signal_type, event_date, title, source_url
+      `SELECT id, signal_type, event_date, title, source_url, raw_payload
        FROM signal_events
        WHERE company_id = ?
        ORDER BY event_date DESC
@@ -188,7 +190,8 @@ class SqliteRevenueIntelRepository implements RevenueIntelRepository {
           signalType: s.signal_type,
           eventDate: s.event_date,
           title: s.title,
-          sourceUrl: s.source_url
+          sourceUrl: s.source_url,
+          warningMetadata: extractWarningMetadata(s.signal_type, s.raw_payload)
         }))
       };
     });
@@ -285,7 +288,7 @@ class SqliteRevenueIntelRepository implements RevenueIntelRepository {
 
     const keywords = query.keywords.map((k) => k.toLowerCase().trim()).filter(Boolean);
     const recentStmt = this.db.prepare(
-      `SELECT id, signal_type, event_date, title, source_url
+      `SELECT id, signal_type, event_date, title, source_url, raw_payload
        FROM signal_events WHERE company_id = ? ORDER BY event_date DESC LIMIT 3`
     );
 
@@ -310,7 +313,8 @@ class SqliteRevenueIntelRepository implements RevenueIntelRepository {
             signalType: s.signal_type,
             eventDate: s.event_date,
             title: s.title,
-            sourceUrl: s.source_url
+            sourceUrl: s.source_url,
+            warningMetadata: extractWarningMetadata(s.signal_type, s.raw_payload)
           }))
         }
       };

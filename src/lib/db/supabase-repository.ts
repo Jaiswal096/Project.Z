@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { getSupabaseAdmin } from './supabase-admin';
+import { extractWarningMetadata } from './warning-metadata';
 import type {
   AccountDossier,
   BuyingWindow,
@@ -82,16 +83,18 @@ function mapWindow(rawRow: unknown): BuyingWindow {
 
 function mapSignal(rawRow: unknown): SignalEvent {
   const row = rawRow as Record<string, unknown>;
+  const signalType = String(row.signal_type);
   return {
     id: String(row.id),
     companyId: String(row.company_id),
     vertical: row.vertical as Vertical,
-    signalType: String(row.signal_type),
+    signalType,
     eventDate: String(row.event_date),
     title: String(row.title),
     summary: String(row.summary),
     sourceUrl: String(row.source_url),
-    ingestedAt: String(row.ingested_at)
+    ingestedAt: String(row.ingested_at),
+    warningMetadata: extractWarningMetadata(signalType, row.raw_payload)
   };
 }
 
@@ -108,25 +111,24 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
 
     const { data: sigRows, error } = await this.sb
       .from('signal_events')
-      .select('id, company_id, signal_type, event_date, title, source_url')
+      .select('id, company_id, signal_type, event_date, title, source_url, raw_payload')
       .in('company_id', companyIds)
       .order('event_date', { ascending: false });
 
     if (error) throw new Error(`Supabase signal_events query failed: ${error.message}`);
 
-    const byCompany = new Map<
-      string,
-      Array<{ id: string; signalType: string; eventDate: string; title: string; sourceUrl: string }>
-    >();
+    const byCompany = new Map<string, ProspectListItem['recentSignals']>();
 
     for (const s of sigRows ?? []) {
       const list = byCompany.get(s.company_id) ?? [];
+      const signalType = String(s.signal_type);
       list.push({
         id: String(s.id),
-        signalType: String(s.signal_type),
+        signalType,
         eventDate: String(s.event_date),
         title: String(s.title),
-        sourceUrl: String(s.source_url)
+        sourceUrl: String(s.source_url),
+        warningMetadata: extractWarningMetadata(signalType, s.raw_payload)
       });
       byCompany.set(s.company_id, list);
     }
@@ -273,7 +275,7 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
       this.sb
         .from('signal_events')
         .select(
-          'id, company_id, vertical, signal_type, event_date, title, summary, source_url, ingested_at'
+          'id, company_id, vertical, signal_type, event_date, title, summary, source_url, raw_payload, ingested_at'
         )
         .eq('company_id', companyId)
         .order('event_date', { ascending: false }),
@@ -451,7 +453,10 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
       .map((item) => {
         const sigTypes = new Set(item.recentSignals.map((s) => s.signalType));
         const hay = `${item.company.canonicalName} ${item.activeWindow.whyNow} ${item.recentSignals
-          .map((s) => `${s.signalType} ${s.title}`)
+          .map(
+            (s) =>
+              `${s.signalType} ${s.title} ${(s.warningMetadata?.cfrCitations ?? []).join(' ')} ${(s.warningMetadata?.deficiencyCategories ?? []).join(' ')}`
+          )
           .join(' ')}`.toLowerCase();
         const hits = searchTokens.reduce((acc, tok) => acc + (hay.includes(tok) ? 1 : 0), 0);
         let intentBonus = 0;
@@ -471,10 +476,11 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
         }
         if (
           wantsQuality &&
-          (sigTypes.has('fda_recall_displacement') ||
+          (sigTypes.has('fda_warning_letter') ||
+            sigTypes.has('fda_recall_displacement') ||
             sigTypes.has('fda_cgmp_enforcement_displacement'))
         ) {
-          intentBonus += 0.09;
+          intentBonus += sigTypes.has('fda_warning_letter') ? 0.11 : 0.09;
         }
         return { score: item.activeWindow.confidenceScore + hits * 0.14 + intentBonus, item };
       })

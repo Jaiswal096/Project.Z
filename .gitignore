@@ -52,6 +52,7 @@ venv/
 .ruff_cache/
 data/*.db*
 data/dispatched_windows.json
+data/fda_warning_letters_cache.json
 pipeline/.venv/
 pipeline/__pycache__/
 pipeline/.pytest_cache/

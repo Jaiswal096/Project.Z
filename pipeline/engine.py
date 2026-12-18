@@ -173,6 +173,17 @@ SIGNAL_METADATA: dict[str, dict] = {
         "roles": ["VP of Quality Assurance", "Head of Manufacturing Compliance", "Chief Regulatory Officer"],
         "angle": "FDA CGMP enforcement action drives urgent remediation consulting, QA software, and secondary supplier qualification",
     },
+    "fda_warning_letter": {
+        "weight": 0.95,
+        "duration_days": 180,
+        "roles": [
+            "VP of Quality Assurance",
+            "VP of Regulatory Affairs",
+            "Head of QMS & Compliance",
+            "Chief Operating Officer",
+        ],
+        "angle": "direct FDA Warning Letter enforcement triggers immediate mandatory CAPA/QMS remediation spend and executive regulatory intervention",
+    },
     "fda_warning_letter_displacement": {
         "weight": 0.92,
         "duration_days": 120,
@@ -254,6 +265,53 @@ def _extract_federal_horizon(events: list[SignalEventORM], today: date) -> date 
     return horizon
 
 
+def _extract_warning_letter_boost(
+    events: list[SignalEventORM],
+    today: date,
+) -> tuple[date | None, list[str], list[str], bool]:
+    """
+    For active FDA Warning Letters, compute `issue_date + 180 days`, extract top
+    21 CFR citations + deficiency categories from payload metadata, and signal
+    whether the 180-day remediation window is currently open.
+    """
+    horizon: date | None = None
+    cfrs: list[str] = []
+    cats: list[str] = []
+    has_active_wl = False
+
+    for ev in events:
+        if ev.signal_type != "fda_warning_letter":
+            continue
+        try:
+            payload = json.loads(ev.raw_payload) if ev.raw_payload else {}
+        except (TypeError, ValueError):
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+
+        issue_raw = payload.get("issue_date") or ev.event_date
+        try:
+            issue_dt = _parse_iso_date(str(issue_raw))
+        except ValueError:
+            issue_dt = _parse_iso_date(ev.event_date)
+
+        wl_close = issue_dt + timedelta(days=180)
+        horizon = wl_close if horizon is None else max(horizon, wl_close)
+        if wl_close >= today:
+            has_active_wl = True
+
+        for c in payload.get("cfr_citations") or []:
+            cs = str(c).strip()
+            if cs and cs not in cfrs:
+                cfrs.append(cs)
+        for cat in payload.get("deficiency_categories") or []:
+            cats_s = str(cat).strip()
+            if cats_s and cats_s not in cats:
+                cats.append(cats_s)
+
+    return horizon, cfrs[:4], cats[:3], has_active_wl
+
+
 def _synthesize_deterministic(
     company: CompanyORM,
     events: list[SignalEventORM],
@@ -294,25 +352,49 @@ def _synthesize_deterministic(
         min(0.97, max(0.45, max_weight + distinct_bonus + volume_bonus - recency_penalty)), 3
     )
 
-    close_dt = latest_dt + timedelta(days=max_duration)
+    non_wl_events = [e for e in ordered if e.signal_type != "fda_warning_letter"]
+    non_wl_max_duration = max(
+        (int(SIGNAL_METADATA.get(e.signal_type, DEFAULT_META)["duration_days"]) for e in non_wl_events),
+        default=0,
+    )
+    non_wl_latest_dt = _parse_iso_date(non_wl_events[-1].event_date) if non_wl_events else None
+
+    close_dt = (
+        non_wl_latest_dt + timedelta(days=non_wl_max_duration)
+        if non_wl_latest_dt is not None
+        else latest_dt + timedelta(days=max_duration)
+    )
     federal_horizon = _extract_federal_horizon(ordered, today)
+    wl_horizon, wl_cfrs, wl_cats, has_active_wl = _extract_warning_letter_boost(ordered, today)
     if federal_horizon is not None:
         close_dt = max(close_dt, federal_horizon)
     elif company.vertical == "public_infra" and latest_dt >= today - timedelta(days=180):
         close_dt = max(close_dt, latest_dt + timedelta(days=180))
-    status = _compute_window_status(close_dt, today)
+    if wl_horizon is not None:
+        close_dt = wl_horizon if non_wl_latest_dt is None else max(close_dt, wl_horizon)
+
+    status = "open" if has_active_wl else _compute_window_status(close_dt, today)
+    if has_active_wl:
+        confidence = round(max(confidence, 0.94), 3)
+        wl_roles = list(SIGNAL_METADATA["fda_warning_letter"]["roles"])
+        for existing_role in roles:
+            if existing_role not in wl_roles:
+                wl_roles.append(existing_role)
+        roles = wl_roles
 
     latest_ev = ordered[-1]
+    cfr_clause = f" [citations: {', '.join(wl_cfrs)}]" if wl_cfrs else ""
+    cat_clause = f" ({', '.join(wl_cats)})" if wl_cats else ""
     if len(ordered) == 1:
         why_now = (
             f"{company.canonical_name} logged '{latest_ev.title}' on {latest_ev.event_date}; "
-            f"{primary_meta['angle']}."
+            f"{primary_meta['angle']}{cfr_clause}{cat_clause}."
         )
     else:
         why_now = (
             f"{company.canonical_name} chained {len(ordered)} operational records between "
             f"{ordered[0].event_date} and {latest_ev.event_date} (latest: '{latest_ev.title}'); "
-            f"{primary_meta['angle']}."
+            f"{primary_meta['angle']}{cfr_clause}{cat_clause}."
         )
     why_now = why_now[:595]
 

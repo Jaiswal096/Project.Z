@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
 import os
 import re
@@ -41,6 +42,7 @@ def _load_dotenv_local() -> None:
 _load_dotenv_local()
 
 from connectors.clinicaltrials import fetch_clinical_trials
+from connectors.fda_warning_letters import fetch_fda_warning_letters_async
 from connectors.openfda import fetch_openfda_healthcare_signals
 from connectors.renewals import fetch_renewal_and_displacement_signals_async
 from connectors.tech_signals import (
@@ -64,8 +66,15 @@ logging.basicConfig(
 )
 logger = logging.getLogger("async_ingest")
 
-DEFAULT_HEALTHCARE_SOURCES = ("openfda", "clinicaltrials")
-VALID_SOURCES = ("openfda", "clinicaltrials", "usaspending", "tech_signals", "renewals")
+DEFAULT_HEALTHCARE_SOURCES = ("openfda", "clinicaltrials", "fda_warning_letters")
+VALID_SOURCES = (
+    "openfda",
+    "clinicaltrials",
+    "fda_warning_letters",
+    "usaspending",
+    "tech_signals",
+    "renewals",
+)
 
 
 @dataclass
@@ -310,6 +319,41 @@ async def fetch_tech_signals_async(
 # Concurrent Top-Level Orchestrator
 # ---------------------------------------------------------------------------
 
+def _load_known_warning_letter_cache() -> dict[str, dict[str, Any]]:
+    """Pre-load already parsed warning letters from DB so CI cron runs avoid re-billing Gemini."""
+    known: dict[str, dict[str, Any]] = {}
+    try:
+        with get_session() as session:
+            rows = session.execute(
+                select(SignalEventORM.source_url, SignalEventORM.summary, SignalEventORM.raw_payload)
+                .where(SignalEventORM.signal_type == "fda_warning_letter")
+            ).all()
+            for source_url, summary, raw_payload_str in rows:
+                try:
+                    payload = json.loads(raw_payload_str) if raw_payload_str else {}
+                except ValueError:
+                    payload = {}
+                if not isinstance(payload, dict):
+                    continue
+                entry = {
+                    "cfr_citations": payload.get("cfr_citations", []),
+                    "deficiency_categories": payload.get("deficiency_categories", []),
+                    "remediation_urgency": payload.get("remediation_urgency", "high"),
+                    "summary": summary,
+                    "extraction_mode": payload.get("extraction_mode", "cached"),
+                    "cms_case_number": payload.get("cms_case_number"),
+                    "posted_date": payload.get("posted_date"),
+                    "issue_date": payload.get("issue_date"),
+                }
+                if source_url:
+                    known[str(source_url)] = entry
+                if payload.get("cms_case_number"):
+                    known[f"cms:{payload['cms_case_number']}"] = entry
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Skipping pre-load of warning letter cache: %s", exc)
+    return known
+
+
 async def _fetch_source_concurrent(
     source: str,
     limit: int,
@@ -328,6 +372,15 @@ async def _fetch_source_concurrent(
         elif source == "clinicaltrials":
             events = await asyncio.to_thread(
                 fetch_clinical_trials, limit, days_back, 5, incremental
+            )
+        elif source == "fda_warning_letters":
+            wl_limit = min(limit, 35) if incremental else min(limit, 120)
+            known = await asyncio.to_thread(_load_known_warning_letter_cache)
+            events = await fetch_fda_warning_letters_async(
+                limit=wl_limit,
+                days_back=days_back,
+                incremental=incremental,
+                known_extractions=known,
             )
         elif source == "usaspending":
             events = await asyncio.to_thread(fetch_usaspending_awards, limit, days_back, min_award_usd)

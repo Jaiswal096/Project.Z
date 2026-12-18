@@ -48,6 +48,7 @@ export const SIGNAL_TYPE_LABELS: Record<string, string> = {
   federal_contract_renewal_trap: 'Option-Year Trap',
   fda_recall_displacement: 'FDA Recall',
   fda_cgmp_enforcement_displacement: 'FDA CGMP Action',
+  fda_warning_letter: 'FDA Warning Letter',
   fda_warning_letter_displacement: 'FDA Warning Alert'
 };
 

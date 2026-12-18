@@ -814,3 +814,15 @@
   background-color: rgb(255 251 235 / 0.85);
   color: rgb(146 64 14);
 }
+
+@utility remediation-pill {
+  border-color: rgb(185 28 28 / 0.35);
+  background-color: rgb(254 242 242 / 0.95);
+  color: rgb(153 27 27);
+}
+
+@utility cfr-chip {
+  border-color: rgb(180 83 9 / 0.3);
+  background-color: rgb(255 251 235 / 0.92);
+  color: rgb(146 64 14);
+}

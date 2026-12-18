@@ -26,6 +26,16 @@ export interface CompanyAlias {
   createdAt: string;
 }
 
+export interface WarningLetterMetadata {
+  cfrCitations: string[];
+  deficiencyCategories: string[];
+  remediationUrgency: 'critical' | 'high' | 'moderate' | string;
+  issuingOffice: string | null;
+  postedDate: string | null;
+  issueDate: string | null;
+  cmsCaseNumber: string | null;
+}
+
 export interface SignalEvent {
   id: string;
   companyId: string;
@@ -36,6 +46,7 @@ export interface SignalEvent {
   summary: string;
   sourceUrl: string;
   ingestedAt: string;
+  warningMetadata?: WarningLetterMetadata | null;
 }
 
 export interface BuyingWindow {
@@ -67,7 +78,10 @@ export interface ProspectListItem {
   activeWindow: BuyingWindow;
   signalCount: number;
   latestEventDate: string | null;
-  recentSignals: Pick<SignalEvent, 'id' | 'signalType' | 'eventDate' | 'title' | 'sourceUrl'>[];
+  recentSignals: Pick<
+    SignalEvent,
+    'id' | 'signalType' | 'eventDate' | 'title' | 'sourceUrl' | 'warningMetadata'
+  >[];
 }
 
 export interface AccountDossier {

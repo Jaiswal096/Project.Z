@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import type { AuditMatchItem } from '../types';
 import { formatShortMonospaceDate, formatSignalLabel, VERTICAL_LABELS } from '../types';
+import {
+  WarningLetterDetails,
+  WarningLetterRemediationPill
+} from '@/components/warning-letter-badges';
 
 interface SignalAccountCardProps {
   item: AuditMatchItem;
@@ -132,28 +136,50 @@ export function SignalAccountCard({ item, rank }: SignalAccountCardProps) {
           </div>
 
           <ol className='border-border relative flex flex-col gap-2.5 border-l pl-3.5'>
-            {recentSignals.map((sig) => (
-              <li key={sig.id} className='relative'>
-                <span className='border-border bg-card absolute top-1.5 -left-[18px] size-2 rounded-full border' />
-                <div className='flex flex-wrap items-center gap-1.5'>
-                  <span className='border-border/90 bg-background/90 text-foreground rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide tabular-nums'>
-                    {formatShortMonospaceDate(sig.eventDate)}
-                  </span>
-                  <span className='text-muted-foreground font-mono text-[10px] tracking-wide uppercase'>
-                    {formatSignalLabel(sig.signalType)}
-                  </span>
-                </div>
-                <a
-                  href={sig.sourceUrl}
-                  target='_blank'
-                  rel='noreferrer'
-                  className='text-foreground/90 hover:text-foreground mt-1 line-clamp-2 block text-xs leading-snug transition-colors hover:underline'
-                  title='Verify original public record'
-                >
-                  {sig.title} <span className='text-muted-foreground/75'>↗</span>
-                </a>
-              </li>
-            ))}
+            {recentSignals.map((sig) => {
+              const isWarningLetter = sig.signalType === 'fda_warning_letter';
+              return (
+                <li key={sig.id} className='relative'>
+                  <span
+                    className={`absolute top-1.5 -left-[18px] size-2 rounded-full border ${
+                      isWarningLetter
+                        ? 'border-destructive bg-destructive'
+                        : 'border-border bg-card'
+                    }`}
+                  />
+                  <div className='flex flex-wrap items-center gap-1.5'>
+                    <span className='border-border/90 bg-background/90 text-foreground rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide tabular-nums'>
+                      {formatShortMonospaceDate(sig.eventDate)}
+                    </span>
+                    {isWarningLetter ? (
+                      <WarningLetterRemediationPill
+                        urgency={sig.warningMetadata?.remediationUrgency}
+                      />
+                    ) : (
+                      <span className='text-muted-foreground font-mono text-[10px] tracking-wide uppercase'>
+                        {formatSignalLabel(sig.signalType)}
+                      </span>
+                    )}
+                  </div>
+                  <a
+                    href={sig.sourceUrl}
+                    target='_blank'
+                    rel='noreferrer'
+                    className='text-foreground/90 hover:text-foreground mt-1 line-clamp-2 block text-xs leading-snug transition-colors hover:underline'
+                    title='Verify original public record'
+                  >
+                    {sig.title} <span className='text-muted-foreground/75'>↗</span>
+                  </a>
+                  {isWarningLetter && (
+                    <WarningLetterDetails
+                      meta={sig.warningMetadata}
+                      sourceUrl={sig.sourceUrl}
+                      compact
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ol>
         </div>
 

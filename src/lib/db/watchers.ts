@@ -25,6 +25,7 @@ export const VALID_SIGNAL_TYPES = [
   'federal_contract_renewal_trap',
   'fda_recall_displacement',
   'fda_cgmp_enforcement_displacement',
+  'fda_warning_letter',
   'fda_warning_letter_displacement'
 ] as const;
 

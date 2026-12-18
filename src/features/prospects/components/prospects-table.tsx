@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { WorkspaceNav } from '@/components/workspace-nav';
+import {
+  WarningLetterDetails,
+  WarningLetterRemediationPill
+} from '@/components/warning-letter-badges';
 import { type ColumnDef, FlexRender, tableFeatures, useTable } from '@tanstack/react-table';
 import type { ProspectListItem, Vertical, WindowStatus } from '@/lib/db/types';
 import {
@@ -119,17 +123,32 @@ const PROSPECTS_COLUMNS: ColumnDef<typeof prospectTableFeatures, ProspectListIte
             {activeWindow.whyNow}
           </p>
           {latest && (
-            <div className='mt-1.5 flex flex-wrap items-center gap-1.5'>
-              <span className='border-border bg-background text-secondary-foreground rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium'>
-                {formatShortMonospaceDate(latest.eventDate)}
-              </span>
-              <span className='text-muted-foreground font-mono text-[10px] uppercase'>
-                {formatSignalLabel(latest.signalType)}
-              </span>
-              <span className='text-muted-foreground/75 font-mono text-[10px]'>
-                · {signalCount} record{signalCount === 1 ? '' : 's'}
-              </span>
-            </div>
+            <>
+              <div className='mt-1.5 flex flex-wrap items-center gap-1.5'>
+                <span className='border-border bg-background text-secondary-foreground rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium'>
+                  {formatShortMonospaceDate(latest.eventDate)}
+                </span>
+                {latest.signalType === 'fda_warning_letter' ? (
+                  <WarningLetterRemediationPill
+                    urgency={latest.warningMetadata?.remediationUrgency}
+                  />
+                ) : (
+                  <span className='text-muted-foreground font-mono text-[10px] uppercase'>
+                    {formatSignalLabel(latest.signalType)}
+                  </span>
+                )}
+                <span className='text-muted-foreground/75 font-mono text-[10px]'>
+                  · {signalCount} record{signalCount === 1 ? '' : 's'}
+                </span>
+              </div>
+              {latest.signalType === 'fda_warning_letter' && (
+                <WarningLetterDetails
+                  meta={latest.warningMetadata}
+                  sourceUrl={latest.sourceUrl}
+                  compact
+                />
+              )}
+            </>
           )}
         </div>
       );

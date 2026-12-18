@@ -113,7 +113,8 @@ function compileRuleDeterministic(prompt: string): {
   if (/phase\s*2/i.test(lower)) signalTypes.push('clinical_trial_phase2');
   if (/\brecall\b/i.test(lower)) signalTypes.push('fda_recall_displacement');
   if (/\b(cgmp|enforcement)\b/i.test(lower)) signalTypes.push('fda_cgmp_enforcement_displacement');
-  if (/\b(warning\s*letter|medwatch|safety\s*warning)\b/i.test(lower))
+  if (/\bwarning\s*letter\b/i.test(lower)) signalTypes.push('fda_warning_letter');
+  if (/\b(medwatch|safety\s*warning)\b/i.test(lower))
     signalTypes.push('fda_warning_letter_displacement');
   if (/\b(expir(?:ing|ation)|re-?compete)\b/i.test(lower))
     signalTypes.push('federal_contract_expiration_trap');
