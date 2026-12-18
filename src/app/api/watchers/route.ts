@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Vertical, WindowStatus } from '@/lib/db/types';
 import { getWatcherRepository, VALID_SIGNAL_TYPES, type WatcherRuleSpec } from '@/lib/db/watchers';
+import { validateSafeWebhookUrl } from '@/lib/ssrf';
 import { getActiveWorkspaceContext } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -346,6 +347,20 @@ export async function POST(request: NextRequest) {
       body.deliveryChannel === 'slack' || body.deliveryChannel === 'webhook'
         ? body.deliveryChannel
         : 'none';
+    const rawTarget = body.deliveryTarget?.trim() || null;
+
+    if (channel !== 'none') {
+      if (!rawTarget) {
+        return NextResponse.json(
+          { error: 'Provide an HTTPS webhook URL when Slack or Webhook routing is selected.' },
+          { status: 400 }
+        );
+      }
+      const checked = await validateSafeWebhookUrl(rawTarget);
+      if (!checked.ok) {
+        return NextResponse.json({ error: checked.error }, { status: 400 });
+      }
+    }
 
     const created = await repo.createRule({
       workspaceId: ctx.workspaceId,
@@ -353,7 +368,7 @@ export async function POST(request: NextRequest) {
       naturalLanguagePrompt: prompt,
       compiledSpec: finalSpec,
       deliveryChannel: channel,
-      deliveryTarget: body.deliveryTarget?.trim() || null
+      deliveryTarget: channel === 'none' ? null : rawTarget
     });
 
     return NextResponse.json(created, { status: 201 });

@@ -52,6 +52,7 @@ export interface WatcherRuleRecord {
   isActive: boolean;
   matchCount: number;
   lastEvaluatedAt: string | null;
+  lastNotifiedAt?: string | null;
   createdAt: string;
 }
 
@@ -185,6 +186,7 @@ function mapWatcherRow(row: any): WatcherRuleRecord {
     isActive: Boolean(row.is_active),
     matchCount: Number(row.match_count ?? 0),
     lastEvaluatedAt: (row.last_evaluated_at as string | null) ?? null,
+    lastNotifiedAt: (row.last_notified_at as string | null) ?? null,
     createdAt: String(row.created_at)
   };
 }

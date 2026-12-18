@@ -12,6 +12,8 @@ jobs:
     env:
       # MUST be Supabase IPv4 Session Pooler URI (port 5432), not direct IPv6 db.*.supabase.co
       DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -47,6 +49,10 @@ jobs:
         if: steps.check_secret.outputs.configured == 'true'
         run: uv run --project pipeline python pipeline/daily_ingest.py --incremental --days-back 14
 
-      - name: Evaluate active BYOS autonomous watchers
+      - name: Refresh BYOS autonomous watcher match counts
         if: steps.check_secret.outputs.configured == 'true'
-        run: uv run --project pipeline python pipeline/watcher_runner.py --dispatch
+        run: uv run --project pipeline python pipeline/watcher_runner.py
+
+      - name: Dispatch deduplicated Slack & Webhook watcher alerts
+        if: steps.check_secret.outputs.configured == 'true'
+        run: uv run --project pipeline python pipeline/notify.py

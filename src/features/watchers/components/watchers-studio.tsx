@@ -39,6 +39,9 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
   const [compilerMode, setCompilerMode] = useState<string | null>(null);
   const [compiledSpec, setCompiledSpec] = useState<WatcherRuleSpec | null>(null);
   const [previewEval, setPreviewEval] = useState<WatcherEvaluationResult | null>(null);
+  const [testingRuleId, setTestingRuleId] = useState<string | null>(null);
+  const [inlineTestRuleId, setInlineTestRuleId] = useState<string | null>(null);
+  const [inlineTestUrl, setInlineTestUrl] = useState('');
 
   const promptInputId = useId();
   const ruleNameInputId = useId();
@@ -192,6 +195,38 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
       }
     } catch {
       toast.error('Failed to delete watcher rule.');
+    }
+  }
+
+  async function handleSendTestAlert(rule: WatcherRuleRecord, overrideUrl?: string) {
+    const candidate = overrideUrl?.trim() || rule.deliveryTarget?.trim() || '';
+    if (!candidate) {
+      setInlineTestRuleId((prev) => (prev === rule.id ? null : rule.id));
+      setInlineTestUrl('');
+      return;
+    }
+
+    setTestingRuleId(rule.id);
+    try {
+      const resp = await fetch(`/api/watchers/${encodeURIComponent(rule.id)}/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(overrideUrl?.trim() ? { deliveryTarget: overrideUrl.trim() } : {})
+      });
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok) {
+        toast.error(data?.error ?? 'Failed to send test watcher alert.');
+        return;
+      }
+      toast.success(
+        `Sent test ${data.channel === 'slack' ? 'Slack' : 'Webhook'} alert (${data.matchedCompany}, HTTP ${data.statusCode})`
+      );
+      setInlineTestRuleId(null);
+      setInlineTestUrl('');
+    } catch {
+      toast.error('Network error while sending test alert.');
+    } finally {
+      setTestingRuleId(null);
     }
   }
 
@@ -524,15 +559,48 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
                       <span className='font-mono text-[10px] uppercase text-muted-foreground/75'>
                         route: {rule.deliveryChannel}
                       </span>
+                      {rule.lastNotifiedAt && (
+                        <span className='font-mono text-[10px] text-muted-foreground/75'>
+                          · notified {rule.lastNotifiedAt.slice(0, 10)}
+                        </span>
+                      )}
                     </div>
 
                     <h3 className='mt-1.5 text-sm font-semibold text-foreground'>{rule.name}</h3>
                     <p className='mt-0.5 text-xs text-muted-foreground'>
                       {rule.compiledSpec.explanation}
                     </p>
+
+                    {inlineTestRuleId === rule.id && (
+                      <div className='mt-3 flex flex-col gap-2 sm:flex-row sm:items-center'>
+                        <input
+                          type='url'
+                          value={inlineTestUrl}
+                          onChange={(e) => setInlineTestUrl(e.target.value)}
+                          placeholder='https://hooks.slack.com/services/... or https://...'
+                          className='h-8 flex-1 rounded-lg border border-input bg-background px-2.5 font-mono text-xs text-foreground focus:border-primary focus:outline-none'
+                        />
+                        <button
+                          type='button'
+                          disabled={testingRuleId === rule.id || !inlineTestUrl.trim()}
+                          onClick={() => void handleSendTestAlert(rule, inlineTestUrl)}
+                          className='cursor-pointer rounded-lg bg-primary px-3 py-1.5 font-mono text-[11px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50'
+                        >
+                          {testingRuleId === rule.id ? 'Sending...' : 'Fire Test →'}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  <div className='flex shrink-0 items-center gap-2 font-mono text-xs'>
+                  <div className='flex shrink-0 flex-wrap items-center gap-2 font-mono text-xs'>
+                    <button
+                      type='button'
+                      disabled={testingRuleId === rule.id}
+                      onClick={() => void handleSendTestAlert(rule)}
+                      className='cursor-pointer rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground hover:border-primary disabled:opacity-50'
+                    >
+                      {testingRuleId === rule.id ? 'Sending...' : 'Send Test Alert'}
+                    </button>
                     <button
                       type='button'
                       onClick={() => void handleReEvaluate(rule)}

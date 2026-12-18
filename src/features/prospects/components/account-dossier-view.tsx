@@ -8,6 +8,7 @@ import {
   WarningLetterDetails,
   WarningLetterRemediationPill
 } from '@/components/warning-letter-badges';
+import { downloadProspectsCsv } from '@/lib/download-csv';
 import {
   formatShortMonospaceDate,
   formatSignalLabel,
@@ -80,6 +81,7 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
   const [rightTab, setRightTab] = useState<'committee' | 'trace'>('committee');
   const [citedOnly, setCitedOnly] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   const roles = primaryWindow?.decisionMakerRoles ?? ['VP of Operations'];
   const [selectedRole, setSelectedRole] = useState(roles[0] ?? 'VP of Operations');
@@ -120,6 +122,18 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
               >
                 Export Dossier ↗
               </a>
+              <button
+                type='button'
+                disabled={exportingCsv}
+                onClick={async () => {
+                  setExportingCsv(true);
+                  await downloadProspectsCsv({ companyId: company.id }, company.canonicalName);
+                  setExportingCsv(false);
+                }}
+                className='border-border bg-card text-foreground hover:border-primary cursor-pointer rounded-lg border px-2.5 py-1.5 transition-colors disabled:opacity-50'
+              >
+                {exportingCsv ? 'Exporting...' : 'Export CSV (Clay / HubSpot)'}
+              </button>
               <button
                 type='button'
                 onClick={() => setBriefOpen(true)}

@@ -8,6 +8,7 @@ import {
   WarningLetterDetails,
   WarningLetterRemediationPill
 } from '@/components/warning-letter-badges';
+import { downloadProspectsCsv } from '@/lib/download-csv';
 import { type ColumnDef, FlexRender, tableFeatures, useTable } from '@tanstack/react-table';
 import type { ProspectListItem, Vertical, WindowStatus } from '@/lib/db/types';
 import {
@@ -232,6 +233,7 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
   const [searchDraft, setSearchDraft] = useState(initialFilters.search);
   const [data, setData] = useState<ProspectsFeedResponse>(initialData);
   const [loading, setLoading] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isFirstRender = useRef(true);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -423,25 +425,46 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
             </select>
           </div>
 
-          {(filters.status !== 'all' || filters.minConfidence > 0 || filters.search !== '') && (
+          <div className='flex items-center gap-2.5'>
+            {(filters.status !== 'all' || filters.minConfidence > 0 || filters.search !== '') && (
+              <button
+                type='button'
+                onClick={() => {
+                  setSearchDraft('');
+                  setFilters({
+                    vertical: 'healthcare',
+                    status: 'all',
+                    minConfidence: 0,
+                    search: '',
+                    page: 1,
+                    pageSize: filters.pageSize
+                  });
+                }}
+                className='text-muted-foreground hover:text-foreground cursor-pointer font-mono text-xs'
+              >
+                Reset filters
+              </button>
+            )}
             <button
               type='button'
-              onClick={() => {
-                setSearchDraft('');
-                setFilters({
-                  vertical: 'healthcare',
-                  status: 'all',
-                  minConfidence: 0,
-                  search: '',
-                  page: 1,
-                  pageSize: filters.pageSize
-                });
+              disabled={exportingCsv}
+              onClick={async () => {
+                setExportingCsv(true);
+                await downloadProspectsCsv(
+                  {
+                    q: filters.search,
+                    status: filters.status,
+                    minConfidence: filters.minConfidence
+                  },
+                  `${Math.min(500, data.total).toLocaleString()} Healthcare windows`
+                );
+                setExportingCsv(false);
               }}
-              className='text-muted-foreground hover:text-foreground cursor-pointer font-mono text-xs'
+              className='border-border bg-card text-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 font-mono text-xs font-medium transition-colors disabled:opacity-50'
             >
-              Reset filters
+              {exportingCsv ? 'Exporting CSV...' : 'Export CSV (Clay / HubSpot)'}
             </button>
-          )}
+          </div>
         </div>
 
         {error && (

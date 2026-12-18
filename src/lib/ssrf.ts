@@ -63,7 +63,7 @@ export function isPrivateOrBlockedHost(hostname: string): boolean {
   return false;
 }
 
-async function assertPublicDnsResolution(url: URL): Promise<boolean> {
+export async function assertPublicDnsResolution(url: URL): Promise<boolean> {
   if (isPrivateOrBlockedHost(url.hostname)) return false;
   if (isIP(url.hostname.replace(/^\[|\]$/g, '')) !== 0) return true;
 
@@ -77,6 +77,37 @@ async function assertPublicDnsResolution(url: URL): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function validateSafeWebhookUrl(
+  rawUrl: string
+): Promise<{ ok: true; url: URL } | { ok: false; error: string }> {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 500) {
+    return { ok: false, error: 'Provide a valid HTTPS webhook URL (under 500 characters).' };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: 'Invalid webhook URL syntax.' };
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return { ok: false, error: 'Only HTTPS webhook URLs are permitted.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'Webhook URLs with embedded credentials are not allowed.' };
+  }
+  if (!(await assertPublicDnsResolution(parsed))) {
+    return {
+      ok: false,
+      error: 'Webhook target blocked: localhost and private/link-local IP ranges are disallowed.'
+    };
+  }
+
+  return { ok: true, url: parsed };
 }
 
 export async function safeOutboundFetch(

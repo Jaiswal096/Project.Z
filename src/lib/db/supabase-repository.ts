@@ -546,6 +546,7 @@ export class SupabaseWatcherRepository implements WatcherRepository {
       isActive: Boolean(row.is_active),
       matchCount: Number(row.match_count ?? 0),
       lastEvaluatedAt: (row.last_evaluated_at as string | null) ?? null,
+      lastNotifiedAt: (row.last_notified_at as string | null) ?? null,
       createdAt: String(row.created_at)
     };
   }
@@ -607,7 +608,7 @@ export class SupabaseWatcherRepository implements WatcherRepository {
     const companyIds = Array.from(new Set(rows.map((r) => String(r.company_id))));
     const { data: sigRows, error: sigErr } = await this.sb
       .from('signal_events')
-      .select('id, company_id, signal_type, event_date, title, summary, source_url')
+      .select('id, company_id, signal_type, event_date, title, summary, source_url, raw_payload')
       .in('company_id', companyIds)
       .order('event_date', { ascending: false });
     if (sigErr) throw new Error(sigErr.message);
@@ -680,13 +681,17 @@ export class SupabaseWatcherRepository implements WatcherRepository {
         activeWindow,
         signalCount: sigs.length,
         latestEventDate: latestDate,
-        recentSignals: sigs.slice(0, 3).map((s) => ({
-          id: String(s.id),
-          signalType: String(s.signal_type),
-          eventDate: String(s.event_date),
-          title: String(s.title),
-          sourceUrl: String(s.source_url)
-        })),
+        recentSignals: sigs.slice(0, 3).map((s) => {
+          const sigType = String(s.signal_type);
+          return {
+            id: String(s.id),
+            signalType: sigType,
+            eventDate: String(s.event_date),
+            title: String(s.title),
+            sourceUrl: String(s.source_url),
+            warningMetadata: extractWarningMetadata(sigType, s.raw_payload)
+          };
+        }),
         matchReasons: reasons
       });
     }
