@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { OnboardingChecklist } from '@/components/onboarding-checklist';
 import { WorkspaceNav } from '@/components/workspace-nav';
 import {
   WarningLetterDetails,
@@ -339,6 +340,24 @@ export function ProspectsTable({ initialData, initialFilters }: ProspectsTablePr
           >
             Validate Lift With CRM CSV →
           </Link>
+        </div>
+
+        {/* First-Run 3-Step Onboarding Launchpad */}
+        <div className='mt-6'>
+          <OnboardingChecklist
+            onQuickExport={async () => {
+              setExportingCsv(true);
+              await downloadProspectsCsv(
+                {
+                  q: filters.search,
+                  status: filters.status,
+                  minConfidence: filters.minConfidence
+                },
+                `${Math.min(500, data.total).toLocaleString()} Healthcare windows`
+              );
+              setExportingCsv(false);
+            }}
+          />
         </div>
 
         {/* Focused Single-Wedge Summary Strip */}

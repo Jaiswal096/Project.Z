@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
+import { FeedbackDialogButton } from '@/components/feedback-dialog';
 import { useWorkspace } from '@/components/workspace-context';
 
 interface WorkspaceNavProps {
@@ -139,6 +140,19 @@ export function WorkspaceNav({ rightSlot, breadcrumb }: WorkspaceNavProps) {
               </Link>
             </div>
           )}
+
+          <Link
+            href='/dashboard/settings'
+            className={`hidden rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors sm:inline-flex ${
+              pathname.startsWith('/dashboard/settings')
+                ? 'border-signal-active/50 bg-signal-active/10 text-foreground font-medium'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground hover:border-foreground/30'
+            }`}
+          >
+            Settings
+          </Link>
+
+          <FeedbackDialogButton />
 
           {rightSlot}
         </div>

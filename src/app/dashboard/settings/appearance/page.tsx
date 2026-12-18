@@ -1,12 +1,5 @@
-import { auth } from '@clerk/nextjs/server';
-import { AppearanceSettings } from '@/features/settings/components/appearance-settings';
+import { redirect } from 'next/navigation';
 
-export const metadata = {
-  title: 'Dashboard: Appearance settings'
-};
-
-export default async function Page() {
-  await auth.protect();
-
-  return <AppearanceSettings />;
+export default function AppearanceSettingsRedirectPage() {
+  redirect('/dashboard/settings');
 }

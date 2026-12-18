@@ -6,6 +6,7 @@ import { SignalAccountCard } from '@/features/audit/components/signal-account-ca
 import { SmoothScroll } from '@/components/smooth-scroll';
 import { SiteFooter } from '@/components/site-footer';
 import { BlurFade } from '@/components/ui/blur-fade';
+import { WaitlistCard } from '@/features/waitlist/components/waitlist-card';
 import { NumberTicker } from '@/components/ui/number-ticker';
 
 export const runtime = 'nodejs';
@@ -383,6 +384,11 @@ export default async function LandingPage() {
                 </div>
               </div>
             </div>
+          </section>
+
+          {/* Design Partner Waitlist */}
+          <section className='mx-auto max-w-6xl px-4 pb-20 sm:px-6'>
+            <WaitlistCard sourcePage='/' />
           </section>
         </main>
 

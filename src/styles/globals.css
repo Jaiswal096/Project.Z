@@ -727,24 +727,28 @@
 }
 
 @utility glass-panel {
-  background-color: rgb(255 255 255 / 0.72);
+  background-color: var(--glass-panel-bg, rgb(255 255 255 / 0.72));
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgb(255 255 255 / 0.8);
-  box-shadow:
+  border: 1px solid var(--glass-panel-border, rgb(255 255 255 / 0.8));
+  box-shadow: var(
+    --glass-panel-shadow,
     inset 0 1px 0 rgb(255 255 255 / 0.9),
     0 0 0 1px rgb(12 10 9 / 0.06),
-    0 12px 32px -12px rgb(28 25 23 / 0.08);
+    0 12px 32px -12px rgb(28 25 23 / 0.08)
+  );
 }
 
 @utility glass-card {
-  background-color: rgb(255 255 255 / 0.75);
+  background-color: var(--glass-card-bg, rgb(255 255 255 / 0.75));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgb(231 229 228 / 0.75);
-  box-shadow:
+  border: 1px solid var(--glass-card-border, rgb(231 229 228 / 0.75));
+  box-shadow: var(
+    --glass-card-shadow,
     inset 0 1px 0 rgb(255 255 255 / 0.85),
-    0 4px 20px -6px rgb(28 25 23 / 0.05);
+    0 4px 20px -6px rgb(28 25 23 / 0.05)
+  );
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 200ms ease,
@@ -753,11 +757,13 @@
 
   &:hover {
     transform: translateY(-2px);
-    background-color: rgb(255 255 255 / 0.95);
-    border-color: rgb(214 211 209 / 0.9);
-    box-shadow:
+    background-color: var(--glass-card-hover-bg, rgb(255 255 255 / 0.95));
+    border-color: var(--glass-card-hover-border, rgb(214 211 209 / 0.9));
+    box-shadow: var(
+      --glass-card-hover-shadow,
       inset 0 1px 0 rgb(255 255 255 / 1),
-      0 14px 30px -10px rgb(28 25 23 / 0.1);
+      0 14px 30px -10px rgb(28 25 23 / 0.1)
+    );
   }
 }
 
@@ -825,4 +831,231 @@
   border-color: rgb(180 83 9 / 0.3);
   background-color: rgb(255 251 235 / 0.92);
   color: rgb(146 64 14);
+}
+
+/* ============================================================================
+   Phase 15E: Account Surface Themes, Accent Palettes & Density Modes
+   ============================================================================ */
+
+html[data-surface='warm-editorial'],
+html[data-surface='warm-editorial'] [data-surface='editorial-light'] {
+  color-scheme: light;
+  --background: oklch(0.985 0.003 95);
+  --foreground: oklch(0.16 0.008 90);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0.008 90);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0.008 90);
+  --primary: oklch(0.16 0.008 90);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.956 0.004 95);
+  --secondary-foreground: oklch(0.24 0.008 90);
+  --muted: oklch(0.962 0.004 95);
+  --muted-foreground: oklch(0.45 0.01 90);
+  --accent: oklch(0.946 0.006 95);
+  --accent-foreground: oklch(0.16 0.008 90);
+  --border: oklch(0.895 0.005 95);
+  --input: oklch(0.87 0.006 95);
+}
+
+html[data-surface='pure-crisp'],
+html[data-surface='pure-crisp'] [data-surface='editorial-light'] {
+  color-scheme: light;
+  --background: oklch(0.996 0.001 250);
+  --foreground: oklch(0.14 0.01 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.14 0.01 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.14 0.01 260);
+  --primary: oklch(0.15 0.012 260);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.968 0.002 250);
+  --secondary-foreground: oklch(0.22 0.01 260);
+  --muted: oklch(0.966 0.002 250);
+  --muted-foreground: oklch(0.44 0.012 255);
+  --accent: oklch(0.952 0.004 250);
+  --accent-foreground: oklch(0.14 0.01 260);
+  --border: oklch(0.908 0.003 250);
+  --input: oklch(0.885 0.004 250);
+  --glass-panel-bg: rgb(255 255 255 / 0.84);
+  --glass-panel-border: rgb(226 232 240 / 0.9);
+  --glass-card-bg: rgb(255 255 255 / 0.86);
+  --glass-card-border: rgb(226 232 240 / 0.85);
+}
+
+html[data-surface='slate-dark'],
+html[data-surface='slate-dark'] [data-surface='editorial-light'] {
+  color-scheme: dark;
+  --background: oklch(0.205 0.012 255);
+  --foreground: oklch(0.955 0.005 250);
+  --card: oklch(0.245 0.013 255);
+  --card-foreground: oklch(0.96 0.005 250);
+  --popover: oklch(0.245 0.013 255);
+  --popover-foreground: oklch(0.96 0.005 250);
+  --primary: oklch(0.96 0.005 250);
+  --primary-foreground: oklch(0.18 0.012 255);
+  --secondary: oklch(0.285 0.014 255);
+  --secondary-foreground: oklch(0.93 0.007 250);
+  --muted: oklch(0.275 0.013 255);
+  --muted-foreground: oklch(0.73 0.012 255);
+  --accent: oklch(0.3 0.015 255);
+  --accent-foreground: oklch(0.96 0.005 250);
+  --destructive: oklch(0.66 0.19 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.335 0.014 255);
+  --input: oklch(0.345 0.014 255);
+  --signal-info: oklch(0.74 0.14 240);
+  --signal-warn: oklch(0.79 0.14 75);
+  --glass-panel-bg: rgb(30 35 46 / 0.8);
+  --glass-panel-border: rgb(148 163 184 / 0.2);
+  --glass-panel-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.35),
+    0 16px 36px -14px rgb(0 0 0 / 0.45);
+  --glass-card-bg: rgb(34 40 52 / 0.78);
+  --glass-card-border: rgb(148 163 184 / 0.18);
+  --glass-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 22px -8px rgb(0 0 0 / 0.38);
+  --glass-card-hover-bg: rgb(42 49 64 / 0.92);
+  --glass-card-hover-border: rgb(148 163 184 / 0.34);
+  --glass-card-hover-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 30px -10px rgb(0 0 0 / 0.5);
+}
+
+html[data-surface='midnight-obsidian'],
+html[data-surface='midnight-obsidian'] [data-surface='editorial-light'] {
+  color-scheme: dark;
+  --background: oklch(0.13 0.008 265);
+  --foreground: oklch(0.97 0.004 260);
+  --card: oklch(0.175 0.01 265);
+  --card-foreground: oklch(0.97 0.004 260);
+  --popover: oklch(0.175 0.01 265);
+  --popover-foreground: oklch(0.97 0.004 260);
+  --primary: oklch(0.97 0.004 260);
+  --primary-foreground: oklch(0.13 0.008 265);
+  --secondary: oklch(0.215 0.01 265);
+  --secondary-foreground: oklch(0.94 0.006 260);
+  --muted: oklch(0.205 0.01 265);
+  --muted-foreground: oklch(0.71 0.012 260);
+  --accent: oklch(0.235 0.012 265);
+  --accent-foreground: oklch(0.97 0.004 260);
+  --destructive: oklch(0.67 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.265 0.01 265);
+  --input: oklch(0.28 0.01 265);
+  --signal-info: oklch(0.75 0.14 240);
+  --signal-warn: oklch(0.8 0.15 75);
+  --glass-panel-bg: rgb(16 19 27 / 0.84);
+  --glass-panel-border: rgb(255 255 255 / 0.12);
+  --glass-panel-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.6),
+    0 18px 42px -14px rgb(0 0 0 / 0.68);
+  --glass-card-bg: rgb(20 24 34 / 0.82);
+  --glass-card-border: rgb(255 255 255 / 0.11);
+  --glass-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px -8px rgb(0 0 0 / 0.55);
+  --glass-card-hover-bg: rgb(27 32 45 / 0.94);
+  --glass-card-hover-border: rgb(255 255 255 / 0.22);
+  --glass-card-hover-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1), 0 16px 34px -10px rgb(0 0 0 / 0.65);
+}
+
+html[data-surface='slate-dark'] .vertical-pill-healthcare,
+html[data-surface='midnight-obsidian'] .vertical-pill-healthcare {
+  border-color: rgb(16 185 129 / 0.35);
+  background-color: rgb(16 185 129 / 0.15);
+  color: rgb(110 231 183);
+}
+
+html[data-surface='slate-dark'] .remediation-pill,
+html[data-surface='midnight-obsidian'] .remediation-pill {
+  border-color: rgb(248 113 113 / 0.38);
+  background-color: rgb(239 68 68 / 0.16);
+  color: rgb(252 165 165);
+}
+
+html[data-surface='slate-dark'] .cfr-chip,
+html[data-surface='midnight-obsidian'] .cfr-chip {
+  border-color: rgb(251 191 36 / 0.35);
+  background-color: rgb(245 158 11 / 0.15);
+  color: rgb(252 211 77);
+}
+
+/* Accent Color Palettes */
+html[data-accent='emerald'],
+html[data-accent='emerald'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.49 0.15 155);
+  --ring: oklch(0.49 0.15 155);
+}
+
+html[data-accent='cobalt'],
+html[data-accent='cobalt'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.51 0.18 255);
+  --ring: oklch(0.51 0.18 255);
+}
+
+html[data-accent='amber'],
+html[data-accent='amber'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.6 0.16 68);
+  --ring: oklch(0.6 0.16 68);
+}
+
+html[data-accent='violet'],
+html[data-accent='violet'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.53 0.19 295);
+  --ring: oklch(0.53 0.19 295);
+}
+
+html[data-accent='rose'],
+html[data-accent='rose'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.55 0.2 12);
+  --ring: oklch(0.55 0.2 12);
+}
+
+html[data-surface='slate-dark'][data-accent='emerald'],
+html[data-surface='midnight-obsidian'][data-accent='emerald'],
+html[data-surface='slate-dark'][data-accent='emerald'] [data-surface='editorial-light'],
+html[data-surface='midnight-obsidian'][data-accent='emerald'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.71 0.15 155);
+  --ring: oklch(0.71 0.15 155);
+}
+
+html[data-surface='slate-dark'][data-accent='cobalt'],
+html[data-surface='midnight-obsidian'][data-accent='cobalt'],
+html[data-surface='slate-dark'][data-accent='cobalt'] [data-surface='editorial-light'],
+html[data-surface='midnight-obsidian'][data-accent='cobalt'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.72 0.16 255);
+  --ring: oklch(0.72 0.16 255);
+}
+
+html[data-surface='slate-dark'][data-accent='amber'],
+html[data-surface='midnight-obsidian'][data-accent='amber'],
+html[data-surface='slate-dark'][data-accent='amber'] [data-surface='editorial-light'],
+html[data-surface='midnight-obsidian'][data-accent='amber'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.78 0.15 72);
+  --ring: oklch(0.78 0.15 72);
+}
+
+html[data-surface='slate-dark'][data-accent='violet'],
+html[data-surface='midnight-obsidian'][data-accent='violet'],
+html[data-surface='slate-dark'][data-accent='violet'] [data-surface='editorial-light'],
+html[data-surface='midnight-obsidian'][data-accent='violet'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.73 0.17 295);
+  --ring: oklch(0.73 0.17 295);
+}
+
+html[data-surface='slate-dark'][data-accent='rose'],
+html[data-surface='midnight-obsidian'][data-accent='rose'],
+html[data-surface='slate-dark'][data-accent='rose'] [data-surface='editorial-light'],
+html[data-surface='midnight-obsidian'][data-accent='rose'] [data-surface='editorial-light'] {
+  --signal-active: oklch(0.72 0.18 14);
+  --ring: oklch(0.72 0.18 14);
+}
+
+/* Table & Dashboard Information Density */
+html[data-density='compact'] table th {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+html[data-density='compact'] table td {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
 }

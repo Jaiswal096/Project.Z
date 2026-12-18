@@ -12,6 +12,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { WorkspaceNav } from '@/components/workspace-nav';
+import { WaitlistCard } from '@/features/waitlist/components/waitlist-card';
 import type { WorkspacePlanTier } from '@/lib/supabase/server';
 
 interface BillingViewProps {
@@ -302,6 +303,10 @@ export default function BillingView({
               </div>
             );
           })}
+        </section>
+
+        <section className='mt-10'>
+          <WaitlistCard sourcePage='/dashboard/billing' compact />
         </section>
       </main>
 

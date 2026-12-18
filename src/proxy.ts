@@ -18,6 +18,7 @@ const PUBLIC_PATHS = [
   '/auth/callback',
   '/api/health',
   '/api/audit',
+  '/api/waitlist',
   '/api/auth/demo'
 ];
 
