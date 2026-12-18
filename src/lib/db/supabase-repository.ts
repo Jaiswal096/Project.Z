@@ -334,9 +334,52 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
   async matchAccountsForIcp(query: IcpMatchQuery): Promise<ProspectListItem[]> {
     const limit = Math.min(10, Math.max(1, query.limit ?? 3));
     const verticals: Vertical[] = query.verticals.length > 0 ? query.verticals : ['healthcare'];
-    const keywords = Array.from(
+    const rawKeywords = Array.from(
       new Set(query.keywords.map((k) => k.toLowerCase().trim()).filter((k) => k.length >= 3))
     );
+
+    const STOP_TOKENS = new Set([
+      'fda',
+      'medical',
+      'device',
+      'devices',
+      'trial',
+      'trials',
+      'regulatory',
+      'compliance',
+      'platform',
+      'systems',
+      'solutions',
+      'management',
+      'safety',
+      'monitoring',
+      'clinical',
+      'patient',
+      'submissions',
+      'submission',
+      'and',
+      'for',
+      'with',
+      'data',
+      'analytics',
+      'software',
+      'services',
+      'phase'
+    ]);
+
+    const searchTokens = Array.from(
+      new Set(
+        rawKeywords
+          .flatMap((kw) => kw.split(/[\s,/]+/))
+          .map((t) =>
+            t
+              .replace(/510\(?k\)?/gi, '510')
+              .replace(/[%_*,()\\"]/g, '')
+              .trim()
+          )
+          .filter((t) => t.length >= 3 && !STOP_TOKENS.has(t))
+      )
+    ).slice(0, 4);
 
     const selectCols =
       'id, company_id, status, window_open_date, window_close_date, why_now, confidence_score, cited_event_ids, decision_maker_roles, created_at, updated_at, companies!inner(id, canonical_name, normalized_name, domain, vertical, hq_city, hq_state, uei_or_ein, employee_band, created_at, updated_at)';
@@ -347,46 +390,57 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
       .in('status', ['open', 'closing'])
       .in('companies.vertical', verticals)
       .order('confidence_score', { ascending: false })
-      .limit(60);
+      .order('id', { ascending: true })
+      .limit(40);
 
-    const kwPromises = keywords.slice(0, 3).map((kw) => {
-      const safeKw = kw.replace(/[%_*,()\\]/g, ' ').trim();
-      if (!safeKw) return Promise.resolve({ data: [], error: null });
-      return this.sb
-        .from('buying_windows')
-        .select(selectCols)
-        .in('status', ['open', 'closing'])
-        .in('companies.vertical', verticals)
-        .ilike('why_now', `%${safeKw}%`)
-        .order('confidence_score', { ascending: false })
-        .limit(15);
-    });
+    const kwPromise =
+      searchTokens.length > 0
+        ? this.sb
+            .from('buying_windows')
+            .select(selectCols)
+            .in('status', ['open', 'closing'])
+            .in('companies.vertical', verticals)
+            .or(searchTokens.map((t) => `why_now.ilike.%${t}%`).join(','))
+            .order('confidence_score', { ascending: false })
+            .order('id', { ascending: true })
+            .limit(36)
+        : Promise.resolve({ data: [], error: null });
 
-    const [topRes, ...kwResults] = await Promise.all([topPromise, ...kwPromises]);
+    const [topRes, kwRes] = await Promise.all([topPromise, kwPromise]);
     if (topRes.error)
       throw new Error(`Supabase matchAccountsForIcp failed: ${topRes.error.message}`);
+
+    const kwCorpus = rawKeywords.join(' ');
+    const wantsClinical = /\b(clinical|trial|phase|eclinical|cro|rwe|recruitment|biopharma)\b/.test(
+      kwCorpus
+    );
+    const wantsDevices =
+      /\b(510\(k\)|510k|pma|surgical|implant|cardiac|device|medtech|de novo)\b/.test(kwCorpus);
+    const wantsQuality = /\b(recall|qms|capa|cgmp|gxp|quality|enforcement|inspection)\b/.test(
+      kwCorpus
+    );
 
     const seenCompanyIds = new Set<string>();
     const pool: Array<{ company: Company; activeWindow: BuyingWindow; preScore: number }> = [];
 
-    for (const res of [topRes, ...kwResults]) {
+    for (const res of [kwRes, topRes]) {
       for (const row of res.data ?? []) {
         const company = mapCompany(row.companies);
         if (seenCompanyIds.has(company.id)) continue;
         seenCompanyIds.add(company.id);
         const activeWindow = mapWindow(row);
         const text = `${company.canonicalName} ${activeWindow.whyNow}`.toLowerCase();
-        const hits = keywords.reduce((acc, kw) => acc + (text.includes(kw) ? 1 : 0), 0);
+        const hits = searchTokens.reduce((acc, tok) => acc + (text.includes(tok) ? 1 : 0), 0);
         pool.push({
           company,
           activeWindow,
-          preScore: activeWindow.confidenceScore + hits * 0.15
+          preScore: activeWindow.confidenceScore + hits * 0.14
         });
       }
     }
 
     const topCandidates = pool
-      .toSorted((a, b) => b.preScore - a.preScore)
+      .toSorted((a, b) => b.preScore - a.preScore || a.company.id.localeCompare(b.company.id))
       .slice(0, Math.max(limit * 3, 9));
 
     const hydrated = await this.attachSignalsToWindows(
@@ -395,13 +449,36 @@ export class SupabaseRevenueIntelRepository implements RevenueIntelRepository {
 
     return hydrated
       .map((item) => {
+        const sigTypes = new Set(item.recentSignals.map((s) => s.signalType));
         const hay = `${item.company.canonicalName} ${item.activeWindow.whyNow} ${item.recentSignals
-          .map((s) => s.title)
+          .map((s) => `${s.signalType} ${s.title}`)
           .join(' ')}`.toLowerCase();
-        const hits = keywords.reduce((acc, kw) => acc + (hay.includes(kw) ? 1 : 0), 0);
-        return { score: item.activeWindow.confidenceScore + hits * 0.15, item };
+        const hits = searchTokens.reduce((acc, tok) => acc + (hay.includes(tok) ? 1 : 0), 0);
+        let intentBonus = 0;
+        if (
+          wantsClinical &&
+          (sigTypes.has('clinical_trial_phase2') || sigTypes.has('clinical_trial_phase3'))
+        ) {
+          intentBonus += 0.09;
+        }
+        if (
+          wantsDevices &&
+          (sigTypes.has('fda_510k_clearance') ||
+            sigTypes.has('fda_pma_approval') ||
+            sigTypes.has('fda_de_novo_grant'))
+        ) {
+          intentBonus += 0.09;
+        }
+        if (
+          wantsQuality &&
+          (sigTypes.has('fda_recall_displacement') ||
+            sigTypes.has('fda_cgmp_enforcement_displacement'))
+        ) {
+          intentBonus += 0.09;
+        }
+        return { score: item.activeWindow.confidenceScore + hits * 0.14 + intentBonus, item };
       })
-      .toSorted((a, b) => b.score - a.score)
+      .toSorted((a, b) => b.score - a.score || a.item.company.id.localeCompare(b.item.company.id))
       .slice(0, limit)
       .map((x) => x.item);
   }

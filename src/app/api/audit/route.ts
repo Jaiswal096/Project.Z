@@ -171,7 +171,7 @@ async function fetchWebsiteSnapshot(url: URL): Promise<{
       maxRedirects: 3,
       init: {
         method: 'GET',
-        signal: AbortSignal.timeout(950),
+        signal: AbortSignal.timeout(550),
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -183,7 +183,7 @@ async function fetchWebsiteSnapshot(url: URL): Promise<{
     if (!resp || !resp.ok) {
       return { status: 'fallback_domain_only', title: url.hostname, description: '', bodyText: '' };
     }
-    const html = (await resp.text()).slice(0, 180_000);
+    const html = (await resp.text()).slice(0, 80_000);
     const parsed = stripHtmlToReadableText(html);
     if (parsed.bodyText.length < 200) {
       return {
@@ -252,7 +252,7 @@ async function extractIcpWithGemini(
     'Analyze this B2B company website for how they sell into MedTech, BioPharma, CRO, or eClinical buyers, and return strict JSON.',
     'Target vertical MUST be ["healthcare"].',
     'Return JSON with exact keys:',
-    '{"sellerName": string, "whatTheySell": string (max 180 chars), "targetBuyers": string[] (2-4 MedTech/BioPharma buyer job titles), "verticals": ["healthcare"], "keywords": string[] (5-8 buyer trigger keywords aligned with FDA 510(k)/PMA/recalls or Phase 2/3 clinical trials), "outreachAngle": string (1 crisp sentence)}',
+    '{"sellerName": string, "whatTheySell": string (max 160 chars), "targetBuyers": string[] (2-4 MedTech/BioPharma buyer job titles), "verticals": ["healthcare"], "keywords": string[] (5-7 concise single/two-word trigger tokens such as "clinical", "phase 3", "510(k)", "pma", "recall", "qms", "cgmp", "surgical", "cardiac", "oncology", "diagnostic"), "outreachAngle": string (1 crisp sentence)}',
     '',
     `URL: ${url.toString()}`,
     `Brand Host: ${url.hostname}`,
@@ -264,12 +264,13 @@ async function extractIcpWithGemini(
   try {
     const resp = await fetch(endpoint, {
       method: 'POST',
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(1050),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.1,
+          maxOutputTokens: 280,
           responseMimeType: 'application/json'
         }
       })
