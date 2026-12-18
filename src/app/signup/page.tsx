@@ -1,7 +1,7 @@
 import { AuthPortal } from '@/components/auth/auth-portal';
 
 interface SignupPageProps {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string }>;
 }
 
 export default async function SignupPage({ searchParams }: SignupPageProps) {

@@ -19,7 +19,8 @@ const PUBLIC_PATHS = [
   '/api/health',
   '/api/audit',
   '/api/waitlist',
-  '/api/auth/demo'
+  '/api/auth/demo',
+  '/api/auth/signup'
 ];
 
 function isPublicPath(pathname: string): boolean {

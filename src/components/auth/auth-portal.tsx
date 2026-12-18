@@ -14,6 +14,8 @@ interface AuthPortalProps {
   initialError?: string | null;
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 function sanitizeRelativeNext(raw: string | undefined): string {
   if (!raw) return '/dashboard/prospects';
   const trimmed = raw.trim();
@@ -23,35 +25,76 @@ function sanitizeRelativeNext(raw: string | undefined): string {
   return trimmed;
 }
 
+function mapAuthErrorMessage(raw: string | undefined, fallback: string): string {
+  const msg = (raw ?? '').trim();
+  if (!msg) return fallback;
+
+  const lower = msg.toLowerCase();
+  if (lower.includes('invalid login credentials') || lower.includes('invalid credentials')) {
+    return 'Incorrect email or password. Please try again.';
+  }
+  if (lower.includes('already exists') || lower.includes('already registered')) {
+    return 'An account with this email already exists. Please sign in.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many requests')) {
+    return 'Too many attempts. Please wait a moment and try again.';
+  }
+  if (
+    lower.includes('supabase') ||
+    lower.includes('next_public_') ||
+    lower.includes('apikey') ||
+    lower.includes('jwt') ||
+    lower.includes('fetch')
+  ) {
+    return fallback;
+  }
+
+  return msg;
+}
+
 export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
   const router = useRouter();
   const safeNext = sanitizeRelativeNext(nextPath);
   const emailId = useId();
   const passwordId = useId();
-  const consentId = useId();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialError ?? null);
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
 
   const isLogin = mode === 'login';
 
-  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const cleanEmail = email.trim();
-    if (!cleanEmail || password.length < 6) {
-      const msg = 'Enter a valid work email and password (at least 6 characters).';
-      setErrorMessage(msg);
-      toast.error(msg);
-      return;
+  async function signInAndRedirect(cleanEmail: string, rawPassword: string, successToast: string) {
+    const authClient = createSupabaseBrowserClient();
+    const { error } = await authClient.auth.signInWithPassword({
+      email: cleanEmail,
+      password: rawPassword
+    });
+
+    if (error) {
+      const friendly = mapAuthErrorMessage(
+        error.message,
+        'Unable to sign in with those credentials. Please try again.'
+      );
+      setErrorMessage(friendly);
+      toast.error(friendly);
+      return false;
     }
 
-    if (!isLogin && !acceptedTerms) {
-      const msg = 'Please agree to the Terms of Service and Privacy Policy to continue.';
+    toast.success(successToast);
+    router.push(safeNext);
+    router.refresh();
+    return true;
+  }
+
+  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!EMAIL_RE.test(cleanEmail) || password.length < 6) {
+      const msg = 'Enter a valid email address and a password with at least 6 characters.';
       setErrorMessage(msg);
       toast.error(msg);
       return;
@@ -59,53 +102,42 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
 
     setSubmitting(true);
     setErrorMessage(null);
-    setConfirmationEmail(null);
 
     try {
-      const supabase = createSupabaseBrowserClient();
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password
-        });
-        if (error) {
-          setErrorMessage(error.message);
-          toast.error(error.message);
-          return;
-        }
-
-        toast.success('Signed in to your SignalLedger workspace');
-        router.push(safeNext);
-        router.refresh();
+        await signInAndRedirect(cleanEmail, password, 'Signed in to SignalLedger');
         return;
       }
 
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
-      const { data, error } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-        options: {
-          emailRedirectTo: redirectTo
-        }
+      const resp = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, password })
       });
-      if (error) {
-        setErrorMessage(error.message);
-        toast.error(error.message);
+
+      const payload = (await resp.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+
+      if (!resp.ok || !payload?.ok) {
+        const friendly = mapAuthErrorMessage(
+          payload?.error,
+          'Unable to create your account right now. Please try again.'
+        );
+        setErrorMessage(friendly);
+        toast.error(friendly);
         return;
       }
 
-      if (data.session) {
-        toast.success('Workspace provisioned — welcome to SignalLedger');
-        router.push(safeNext);
-        router.refresh();
-      } else {
-        setConfirmationEmail(cleanEmail);
-        toast.success('Confirmation link sent — check your inbox');
-      }
+      await signInAndRedirect(cleanEmail, password, 'Account created — welcome to SignalLedger');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      setErrorMessage(msg);
-      toast.error(msg);
+      const friendly = mapAuthErrorMessage(
+        err instanceof Error ? err.message : undefined,
+        'Unable to reach authentication service right now. Please try again.'
+      );
+      setErrorMessage(friendly);
+      toast.error(friendly);
     } finally {
       setSubmitting(false);
     }
@@ -157,7 +189,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
               ← 60s Live Audit
             </Link>
             <Link href={isLogin ? '/signup' : '/login'} className='text-foreground hover:underline'>
-              {isLogin ? 'Create Workspace' : 'Sign in'}
+              {isLogin ? 'Create account' : 'Sign in'}
             </Link>
           </div>
         </div>
@@ -171,29 +203,23 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
           className='glass-panel w-full rounded-2xl p-6 sm:p-8'
         >
           <p className='text-muted-foreground font-mono text-[10px] tracking-wider uppercase'>
-            {isLogin ? 'Workspace Sign In' : 'Multi-Tenant Onboarding'}
+            {isLogin ? 'Workspace Sign In' : 'Create Your Account'}
           </p>
           <h1 className='mt-1.5 text-2xl font-semibold tracking-tight'>
-            {isLogin ? 'Access your ' : 'Provision your '}
-            <span className='font-serif font-normal italic'>
-              {isLogin ? 'signal workspace' : 'private workspace'}
-            </span>
+            {isLogin ? 'Sign in to ' : 'Get started with '}
+            <span className='font-serif font-normal italic'>SignalLedger</span>
           </h1>
           <p className='text-muted-foreground mt-2 text-xs leading-relaxed'>
             {isLogin
-              ? 'Sign in with your work account to manage BYOS watchers, private CRM backtests, and account dossiers.'
-              : 'Signing up automatically provisions a dedicated private workspace isolated by multi-tenant access controls.'}
+              ? 'Enter your email and password to access your buying-window workspace.'
+              : 'Enter your email and password to create your private workspace immediately.'}
           </p>
 
-          {confirmationEmail && (
-            <div className='border-signal-active/30 bg-signal-active-soft text-signal-active mt-5 rounded-xl border px-4 py-3 text-xs leading-relaxed'>
-              Confirmation email sent to <strong>{confirmationEmail}</strong>. Open the link to
-              complete workspace provisioning.
-            </div>
-          )}
-
           {errorMessage && (
-            <div className='border-destructive/30 bg-destructive/10 text-destructive mt-5 rounded-xl border px-4 py-3 text-xs'>
+            <div
+              role='alert'
+              className='border-destructive/30 bg-destructive/10 text-destructive mt-5 rounded-xl border px-4 py-3 text-xs'
+            >
               {errorMessage}
             </div>
           )}
@@ -204,7 +230,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
                 htmlFor={emailId}
                 className='text-muted-foreground block font-mono text-[10px] tracking-wider uppercase'
               >
-                Work Email
+                Email
               </label>
               <input
                 id={emailId}
@@ -241,31 +267,17 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
             </div>
 
             {!isLogin && (
-              <label
-                htmlFor={consentId}
-                className='text-muted-foreground flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed'
-              >
-                <input
-                  id={consentId}
-                  type='checkbox'
-                  required
-                  checked={acceptedTerms}
-                  onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  disabled={submitting || demoLoading}
-                  className='accent-primary mt-0.5 size-3.5 shrink-0 rounded'
-                />
-                <span>
-                  By creating an account, you agree to SignalLedger&apos;s{' '}
-                  <Link href='/legal/terms' className='text-foreground font-medium underline'>
-                    Terms of Service
-                  </Link>{' '}
-                  and{' '}
-                  <Link href='/legal/privacy' className='text-foreground font-medium underline'>
-                    Privacy Policy
-                  </Link>
-                  .
-                </span>
-              </label>
+              <p className='text-muted-foreground text-xs leading-relaxed'>
+                By creating an account, you agree to SignalLedger&apos;s{' '}
+                <Link href='/legal/terms' className='text-foreground font-medium underline'>
+                  Terms of Service
+                </Link>{' '}
+                and{' '}
+                <Link href='/legal/privacy' className='text-foreground font-medium underline'>
+                  Privacy Policy
+                </Link>
+                .
+              </p>
             )}
 
             <button
@@ -276,35 +288,39 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
               {submitting
                 ? isLogin
                   ? 'Signing in...'
-                  : 'Provisioning workspace...'
+                  : 'Creating account...'
                 : isLogin
                   ? 'Sign In →'
-                  : 'Create Workspace →'}
+                  : 'Create Account →'}
             </button>
           </form>
 
-          <div className='my-5 flex items-center gap-3'>
-            <span className='bg-border h-px flex-1' />
-            <span className='text-muted-foreground font-mono text-[10px] uppercase'>or</span>
-            <span className='bg-border h-px flex-1' />
-          </div>
+          {isLogin && (
+            <>
+              <div className='my-5 flex items-center gap-3'>
+                <span className='bg-border h-px flex-1' />
+                <span className='text-muted-foreground font-mono text-[10px] uppercase'>or</span>
+                <span className='bg-border h-px flex-1' />
+              </div>
 
-          <button
-            type='button'
-            disabled={submitting || demoLoading}
-            onClick={() => void handleDemoSandbox()}
-            className='glass-card text-foreground w-full cursor-pointer rounded-xl px-4 py-2.5 font-mono text-xs font-medium disabled:opacity-60'
-          >
-            {demoLoading ? 'Launching Demo Sandbox...' : 'Launch 1-Click Demo Sandbox →'}
-          </button>
+              <button
+                type='button'
+                disabled={submitting || demoLoading}
+                onClick={() => void handleDemoSandbox()}
+                className='glass-card text-foreground w-full cursor-pointer rounded-xl px-4 py-2.5 font-mono text-xs font-medium disabled:opacity-60'
+              >
+                {demoLoading ? 'Launching Demo Sandbox...' : 'Launch 1-Click Demo Sandbox →'}
+              </button>
+            </>
+          )}
 
           <p className='text-muted-foreground mt-4 text-center text-xs'>
-            {isLogin ? 'New to SignalLedger?' : 'Already have a workspace?'}{' '}
+            {isLogin ? 'New to SignalLedger?' : 'Already have an account?'}{' '}
             <Link
               href={isLogin ? '/signup' : '/login'}
               className='text-foreground font-medium hover:underline'
             >
-              {isLogin ? 'Create workspace' : 'Sign in'}
+              {isLogin ? 'Create account' : 'Sign in'}
             </Link>
           </p>
         </motion.div>

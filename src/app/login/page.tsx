@@ -6,8 +6,8 @@ interface LoginPageProps {
 
 const ERROR_COPY: Record<string, string> = {
   auth_callback_failed:
-    'Email verification failed or expired. Please sign in or launch the Demo Sandbox.',
-  missing_code: 'Missing authentication code in callback URL.'
+    'Authentication failed. Please sign in with your email and password or launch the Demo Sandbox.',
+  missing_code: 'Unable to complete sign-in from that link. Please enter your email and password.'
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
