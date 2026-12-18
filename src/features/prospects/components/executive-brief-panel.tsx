@@ -180,7 +180,7 @@ export function ExecutiveBriefPanel({
                 Compiled via{' '}
                 <strong className='text-foreground'>
                   {brief.generationMode === 'signalledger-ai'
-                    ? 'SignalLedger AI'
+                    ? 'Vigil AI'
                     : 'Structured Signal Model'}
                 </strong>{' '}
                 in {brief.latencyMs}ms · {brief.citedTriggers.length} verified sources locked
@@ -248,7 +248,7 @@ export function ExecutiveBriefPanel({
               <div className='flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4'>
                 <div>
                   <p className='font-mono text-[10px] uppercase tracking-wider text-muted-foreground'>
-                    SignalLedger Executive Account Brief · {brief.briefId}
+                    Vigil Executive Account Brief · {brief.briefId}
                   </p>
                   <h1 className='mt-1 text-xl font-semibold tracking-tight text-foreground'>
                     {brief.account.canonicalName}

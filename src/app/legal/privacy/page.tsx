@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — SignalLedger',
+  title: 'Privacy Policy — Vigil',
   description:
-    'How SignalLedger collects, processes, and protects website visitor telemetry, workspace account data, CRM CSV uploads, and public B2B operational filings.'
+    'How Vigil collects, processes, and protects website visitor telemetry, workspace account data, CRM CSV uploads, and public B2B operational filings.'
 };
 
 export default function PrivacyPolicyPage() {
@@ -18,8 +18,8 @@ export default function PrivacyPolicyPage() {
           Privacy <span className='italic'>Policy</span>
         </h1>
         <p className='text-muted-foreground max-w-2xl text-sm'>
-          This Privacy Policy describes how SignalLedger handles personal and workspace data for
-          public website visitors, evaluation sandbox users, and enterprise workspace customers.
+          This Privacy Policy describes how Vigil handles personal and workspace data for public
+          website visitors, evaluation sandbox users, and enterprise workspace customers.
         </p>
       </header>
 
@@ -53,8 +53,8 @@ export default function PrivacyPolicyPage() {
           2. Public-Record B2B Data Sourcing
         </h2>
         <p className='text-secondary-foreground'>
-          SignalLedger’s Signal Graph indexes corporate entity events strictly from publicly
-          accessible regulatory, clinical, procurement, and technical disclosures, including{' '}
+          Vigil’s Signal Graph indexes corporate entity events strictly from publicly accessible
+          regulatory, clinical, procurement, and technical disclosures, including{' '}
           <strong className='text-foreground'>openFDA</strong> device and enforcement databases,{' '}
           <strong className='text-foreground'>ClinicalTrials.gov</strong> study registries,{' '}
           <strong className='text-foreground'>USASpending.gov</strong> prime contract awards, and
@@ -68,9 +68,9 @@ export default function PrivacyPolicyPage() {
           3. AI Processing Transparency
         </h2>
         <p className='text-secondary-foreground'>
-          SignalLedger uses enterprise AI inference strictly to extract ideal customer profile
-          attributes from public websites, compile plain-English watcher prompts into structured
-          filter criteria, and assemble pre-call executive summaries from cited public records. Your
+          Vigil uses enterprise AI inference strictly to extract ideal customer profile attributes
+          from public websites, compile plain-English watcher prompts into structured filter
+          criteria, and assemble pre-call executive summaries from cited public records. Your
           uploaded CRM CSV files and private workspace rules are never used to train public
           foundation models.
         </p>
@@ -122,11 +122,10 @@ export default function PrivacyPolicyPage() {
         </h2>
         <p className='text-muted-foreground mt-1 text-xs'>
           To exercise any access, portability, or deletion right, contact our privacy desk at{' '}
-          <a href='mailto:privacy@signalledger.ai' className='text-foreground font-mono underline'>
-            privacy@signalledger.ai
+          <a href='mailto:privacy@vigil.ai' className='text-foreground font-mono underline'>
+            privacy@vigil.ai
           </a>{' '}
-          <span className='font-mono'>(privacy contact placeholder for SignalLedger)</span>. See
-          also our{' '}
+          <span className='font-mono'>(privacy contact placeholder for Vigil)</span>. See also our{' '}
           <Link href='/legal/dpa' className='text-foreground underline'>
             Data Processing Agreement
           </Link>{' '}

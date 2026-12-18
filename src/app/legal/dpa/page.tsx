@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Data Processing Agreement & Sub-processors — SignalLedger',
+  title: 'Data Processing Agreement & Sub-processors — Vigil',
   description:
-    'Customer Controller and Processor commitments, 30-day deletion, 72-hour breach notice, TOMs, and authorized SignalLedger sub-processors.'
+    'Customer Controller and Processor commitments, 30-day deletion, 72-hour breach notice, TOMs, and authorized Vigil sub-processors.'
 };
 
 const SUBPROCESSORS = [
@@ -40,7 +40,7 @@ export default function DpaPage() {
         </h1>
         <p className='text-muted-foreground max-w-2xl text-sm'>
           This Data Processing Agreement (“DPA”) supplements our Terms of Service where Customer
-          uploads CRM records or workspace Personal Data into SignalLedger.
+          uploads CRM records or workspace Personal Data into Vigil.
         </p>
       </header>
 
@@ -51,11 +51,11 @@ export default function DpaPage() {
         <p className='text-secondary-foreground'>
           With respect to Customer-uploaded CRM CSV datasets, watcher configurations, and account
           user identifiers (“Customer Personal Data”), Customer acts as{' '}
-          <strong className='text-foreground'>Data Controller</strong> and SignalLedger acts solely
-          as <strong className='text-foreground'>Data Processor</strong>. SignalLedger processes
-          Customer Personal Data exclusively on documented instructions from Customer as required to
-          deliver CRM backtesting, watcher evaluation, and alert dispatch—never for independent
-          advertising, resale, or third-party data brokerage.
+          <strong className='text-foreground'>Data Controller</strong> and Vigil acts solely as{' '}
+          <strong className='text-foreground'>Data Processor</strong>. Vigil processes Customer
+          Personal Data exclusively on documented instructions from Customer as required to deliver
+          CRM backtesting, watcher evaluation, and alert dispatch—never for independent advertising,
+          resale, or third-party data brokerage.
         </p>
       </section>
 
@@ -64,8 +64,8 @@ export default function DpaPage() {
           2. Retention, Return &amp; 30-Day Deletion
         </h2>
         <p className='text-secondary-foreground'>
-          Upon expiration or written termination of Customer’s workspace, SignalLedger shall delete
-          or make available for export all Customer Personal Data within{' '}
+          Upon expiration or written termination of Customer’s workspace, Vigil shall delete or make
+          available for export all Customer Personal Data within{' '}
           <strong className='text-foreground'>30 calendar days</strong>, unless statutory record
           retention is explicitly required by applicable law.
         </p>
@@ -76,7 +76,7 @@ export default function DpaPage() {
           3. 72-Hour Security Incident Notification
         </h2>
         <p className='text-secondary-foreground'>
-          SignalLedger will notify Customer without undue delay, and in no event later than{' '}
+          Vigil will notify Customer without undue delay, and in no event later than{' '}
           <strong className='text-foreground'>72 hours</strong> after confirming a security incident
           involving unauthorized disclosure, loss, or alteration of Customer Personal Data,
           providing known impact scope and active remediation measures.
@@ -113,8 +113,8 @@ export default function DpaPage() {
             5. Authorized Sub-processors
           </h2>
           <p className='text-muted-foreground mt-1 text-xs'>
-            SignalLedger engages only the vetted infrastructure and AI sub-processors listed below
-            to operate the hosted platform.
+            Vigil engages only the vetted infrastructure and AI sub-processors listed below to
+            operate the hosted platform.
           </p>
         </div>
 
@@ -148,8 +148,8 @@ export default function DpaPage() {
 
       <section className='border-border/70 bg-background/70 rounded-xl border p-4 text-xs text-muted-foreground'>
         For executed enterprise DPA countersignature or security questionnaires, contact{' '}
-        <a href='mailto:privacy@signalledger.ai' className='text-foreground font-mono underline'>
-          privacy@signalledger.ai
+        <a href='mailto:privacy@vigil.ai' className='text-foreground font-mono underline'>
+          privacy@vigil.ai
         </a>{' '}
         or visit our{' '}
         <Link href='/security' className='text-foreground underline'>

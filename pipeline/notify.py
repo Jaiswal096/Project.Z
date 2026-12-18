@@ -212,7 +212,7 @@ def build_slack_block_kit(
     ref_id = _extract_cfr_or_nct(latest) if latest else "Verified Signal"
     dossier_url = f"{APP_BASE_URL}/dashboard/prospects/{company['id']}"
     why_now = str(window.get("why_now") or "High-intent commercial trigger detected.")[:450]
-    header_text = f"SignalLedger Alert · {company['canonical_name']}"[:145]
+    header_text = f"Vigil Alert · {company['canonical_name']}"[:145]
 
     return {
         "text": f"{header_text} ({conf_pct}% conf · {sig_label})",

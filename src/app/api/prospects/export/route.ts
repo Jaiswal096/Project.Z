@@ -374,7 +374,7 @@ export async function GET(request: NextRequest) {
         : await querySqliteExportRows({ q, signalType, minConfidence, status, companyId });
 
     const todayStr = new Date().toISOString().slice(0, 10);
-    const filename = `signalledger-healthcare-windows-${todayStr}.csv`;
+    const filename = `vigil-buying-windows-${todayStr}.csv`;
 
     return new NextResponse(serializeCsv(rows), {
       status: 200,

@@ -241,7 +241,7 @@ export function LiveAuditBox() {
                     <span className='border-border bg-card/80 text-foreground rounded-full border px-2.5 py-0.5 font-mono text-[11px] tabular-nums'>
                       {audit.meta.extractionMode === 'signalledger-ai' ||
                       audit.meta.extractionMode === 'gemini-2.5-flash'
-                        ? `SignalLedger AI · ${(audit.meta.latencyMs / 1000).toFixed(1)}s`
+                        ? `Vigil AI · ${(audit.meta.latencyMs / 1000).toFixed(1)}s`
                         : `Verified Signal Engine · ${audit.meta.latencyMs}ms`}
                     </span>
                   </div>

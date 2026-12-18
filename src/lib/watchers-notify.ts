@@ -107,10 +107,7 @@ export function buildSlackBlockKitAlert(input: AlertMatchPayloadInput): Record<s
   const identifier = input.latestSignal?.identifier || 'Verified Signal';
   const dossierUrl = `${getPublicAppBaseUrl()}/dashboard/prospects/${encodeURIComponent(input.company.id)}`;
   const headerText =
-    `${input.isTest ? '[TEST] ' : ''}SignalLedger Alert · ${input.company.canonicalName}`.slice(
-      0,
-      145
-    );
+    `${input.isTest ? '[TEST] ' : ''}Vigil Alert · ${input.company.canonicalName}`.slice(0, 145);
 
   return {
     text: `${headerText} (${confPct}% conf · ${sigLabel})`,

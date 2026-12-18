@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { VERTICAL_LABELS } from '@/features/audit/types';
 import type { ProspectListItem, Vertical } from '@/lib/db/types';
 
-const OPEN_EVENT = 'signalledger:open-command-palette';
+const OPEN_EVENT = 'vigil:open-command-palette';
 
 const SURFACE_LINKS = [
   {
@@ -167,7 +167,7 @@ export function CommandPalette() {
           className='fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh] sm:pt-[15vh]'
           role='dialog'
           aria-modal='true'
-          aria-label='SignalLedger quick search'
+          aria-label='Vigil quick search'
         >
           <motion.button
             type='button'
@@ -227,7 +227,7 @@ export function CommandPalette() {
               <Command.List className='max-h-[60vh] overflow-y-auto p-2'>
                 <Command.Empty className='px-3 py-8 text-center text-xs text-muted-foreground'>
                   {loading
-                    ? 'Querying SignalLedger accounts...'
+                    ? 'Querying Vigil accounts...'
                     : 'No matching workspaces or verified accounts found.'}
                 </Command.Empty>
 

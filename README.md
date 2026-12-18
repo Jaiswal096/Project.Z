@@ -1,14 +1,14 @@
-# SignalLedger (`Project.Z`)
+# Vigil (`Project.Z`)
 
 **Verified Buying-Window Intelligence for MedTech & BioPharma Revenue Teams.**
 
-SignalLedger identifies commercial accounts entering urgent operational buying windows triggered by public regulatory, clinical, and contract filings—anchoring outreach timing to verifiable public records instead of static firmographics.
+Vigil identifies commercial accounts entering urgent operational buying windows triggered by public regulatory, clinical, and contract filings—anchoring outreach timing to verifiable public records instead of static firmographics.
 
 ---
 
 ## Mission
 
-Life-sciences and MedTech commercial teams waste outbound cycles prospecting accounts with zero near-term operational catalyst. SignalLedger indexes primary public records (`openFDA` 510(k) / De Novo clearances, Class I/II recalls & CGMP enforcement actions, FDA MedWatch safety alerts, `ClinicalTrials.gov` Phase 2/3 trials, and federal `USASpending.gov` contract renewals) and converts raw filings into structured `15–180` day buying windows complete with cited evidence URLs, persona angles, and temporal CRM lift proof.
+Life-sciences and MedTech commercial teams waste outbound cycles prospecting accounts with zero near-term operational catalyst. Vigil indexes primary public records (`openFDA` 510(k) / De Novo clearances, Class I/II recalls & CGMP enforcement actions, FDA MedWatch safety alerts, `ClinicalTrials.gov` Phase 2/3 trials, and federal `USASpending.gov` contract renewals) and converts raw filings into structured `15–180` day buying windows complete with cited evidence URLs, persona angles, and temporal CRM lift proof.
 
 ---
 

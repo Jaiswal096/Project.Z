@@ -46,11 +46,9 @@ export function LegalShell({ children }: LegalShellProps) {
           <div className='flex items-center gap-4'>
             <Link href='/' className='flex items-center gap-2'>
               <span className='bg-primary text-primary-foreground flex h-6 w-6 items-center justify-center rounded-md font-mono text-xs font-semibold'>
-                S
+                V
               </span>
-              <span className='text-foreground text-sm font-semibold tracking-tight'>
-                SignalLedger
-              </span>
+              <span className='text-foreground text-sm font-semibold tracking-tight'>Vigil</span>
             </Link>
 
             <span className='border-border bg-card text-muted-foreground hidden rounded border px-1.5 py-0.5 font-mono text-[10px] sm:inline-block'>
@@ -89,7 +87,7 @@ export function LegalShell({ children }: LegalShellProps) {
         <article className='glass-panel rounded-2xl p-6 sm:p-10'>
           <div className='border-border/70 mb-6 flex flex-wrap items-center justify-between gap-2 border-b pb-4'>
             <span className='text-muted-foreground font-mono text-[11px] tracking-wider uppercase'>
-              SignalLedger Trust &amp; Governance
+              Vigil Trust &amp; Governance
             </span>
             <span className='border-border bg-background/80 text-muted-foreground rounded-full border px-2.5 py-0.5 font-mono text-[11px]'>
               Last Updated: December 2026

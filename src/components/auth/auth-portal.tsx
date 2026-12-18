@@ -105,7 +105,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
 
     try {
       if (isLogin) {
-        await signInAndRedirect(cleanEmail, password, 'Signed in to SignalLedger');
+        await signInAndRedirect(cleanEmail, password, 'Signed in to Vigil');
         return;
       }
 
@@ -130,7 +130,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
         return;
       }
 
-      await signInAndRedirect(cleanEmail, password, 'Account created — welcome to SignalLedger');
+      await signInAndRedirect(cleanEmail, password, 'Account created — welcome to Vigil');
     } catch (err) {
       const friendly = mapAuthErrorMessage(
         err instanceof Error ? err.message : undefined,
@@ -176,9 +176,9 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
         <div className='mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6'>
           <Link href='/' className='flex items-center gap-2'>
             <span className='bg-primary text-primary-foreground flex h-6 w-6 items-center justify-center rounded-md font-mono text-xs font-semibold'>
-              S
+              V
             </span>
-            <span className='text-sm font-semibold tracking-tight'>SignalLedger</span>
+            <span className='text-sm font-semibold tracking-tight'>Vigil</span>
           </Link>
 
           <div className='flex items-center gap-4 text-xs font-medium'>
@@ -207,7 +207,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
           </p>
           <h1 className='mt-1.5 text-2xl font-semibold tracking-tight'>
             {isLogin ? 'Sign in to ' : 'Get started with '}
-            <span className='font-serif font-normal italic'>SignalLedger</span>
+            <span className='font-serif font-normal italic'>Vigil</span>
           </h1>
           <p className='text-muted-foreground mt-2 text-xs leading-relaxed'>
             {isLogin
@@ -268,7 +268,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
 
             {!isLogin && (
               <p className='text-muted-foreground text-xs leading-relaxed'>
-                By creating an account, you agree to SignalLedger&apos;s{' '}
+                By creating an account, you agree to Vigil&apos;s{' '}
                 <Link href='/legal/terms' className='text-foreground font-medium underline'>
                   Terms of Service
                 </Link>{' '}
@@ -315,7 +315,7 @@ export function AuthPortal({ mode, nextPath, initialError }: AuthPortalProps) {
           )}
 
           <p className='text-muted-foreground mt-4 text-center text-xs'>
-            {isLogin ? 'New to SignalLedger?' : 'Already have an account?'}{' '}
+            {isLogin ? 'New to Vigil?' : 'Already have an account?'}{' '}
             <Link
               href={isLogin ? '/signup' : '/login'}
               className='text-foreground font-medium hover:underline'

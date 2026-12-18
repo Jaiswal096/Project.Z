@@ -103,7 +103,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
             windowOpenDate: new Date().toISOString().slice(0, 10),
             windowCloseDate: new Date(Date.now() + 180 * 86_400_000).toISOString().slice(0, 10),
             whyNow:
-              'Test verification alert from SignalLedger Watchers Studio confirming end-to-end delivery.'
+              'Test verification alert from Vigil Watchers Studio confirming end-to-end delivery.'
           },
           latestSignal: {
             id: 'sig_test_preview',

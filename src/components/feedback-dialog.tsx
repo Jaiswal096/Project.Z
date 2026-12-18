@@ -70,7 +70,7 @@ export function FeedbackDialogButton() {
         return;
       }
 
-      toast.success('Feedback sent to the SignalLedger team. Thank you!');
+      toast.success('Feedback sent to the Vigil team. Thank you!');
       setMessage('');
       setCategory('general');
       setOpen(false);
@@ -126,7 +126,7 @@ export function FeedbackDialogButton() {
                   Sign In →
                 </Link>
                 <a
-                  href='mailto:pilots@signalledger.ai?subject=SignalLedger%20Feedback'
+                  href='mailto:pilots@vigil.ai?subject=Vigil%20Feedback'
                   className='border-border bg-background text-foreground inline-flex h-8 items-center rounded-lg border px-3 font-mono text-xs transition-colors'
                 >
                   Email Team

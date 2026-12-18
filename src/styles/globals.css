@@ -728,26 +728,25 @@
 
 @utility glass-panel {
   background-color: var(--glass-panel-bg, rgb(255 255 255 / 0.72));
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
   border: 1px solid var(--glass-panel-border, rgb(255 255 255 / 0.8));
   box-shadow: var(
     --glass-panel-shadow,
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 0 0 1px rgb(12 10 9 / 0.06),
-    0 12px 32px -12px rgb(28 25 23 / 0.08)
+    inset 0 1px 0 rgb(255 255 255 / 0.75),
+    0 12px 32px -12px rgb(15 23 42 / 0.08)
   );
 }
 
 @utility glass-card {
   background-color: var(--glass-card-bg, rgb(255 255 255 / 0.75));
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-card-border, rgb(231 229 228 / 0.75));
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--glass-card-border, rgb(231 229 228 / 0.78));
   box-shadow: var(
     --glass-card-shadow,
-    inset 0 1px 0 rgb(255 255 255 / 0.85),
-    0 4px 20px -6px rgb(28 25 23 / 0.05)
+    inset 0 1px 0 rgb(255 255 255 / 0.75),
+    0 12px 32px -12px rgb(15 23 42 / 0.08)
   );
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -757,14 +756,22 @@
 
   &:hover {
     transform: translateY(-2px);
-    background-color: var(--glass-card-hover-bg, rgb(255 255 255 / 0.95));
-    border-color: var(--glass-card-hover-border, rgb(214 211 209 / 0.9));
+    background-color: var(--glass-card-hover-bg, rgb(255 255 255 / 0.94));
+    border-color: var(--glass-card-hover-border, rgb(214 211 209 / 0.92));
     box-shadow: var(
       --glass-card-hover-shadow,
-      inset 0 1px 0 rgb(255 255 255 / 1),
-      0 14px 30px -10px rgb(28 25 23 / 0.1)
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 16px 34px -10px rgb(15 23 42 / 0.11)
     );
   }
+}
+
+@utility bg-ambient-mesh {
+  background-image:
+    radial-gradient(ellipse 46% 38% at 22% 18%, rgb(16 185 129 / 0.14), transparent 72%),
+    radial-gradient(ellipse 44% 36% at 78% 16%, rgb(245 158 11 / 0.14), transparent 72%),
+    radial-gradient(ellipse 52% 40% at 50% 42%, rgb(100 116 139 / 0.13), transparent 74%);
+  transform: translateZ(0);
 }
 
 @utility bg-editorial-grid {
@@ -907,12 +914,12 @@ html[data-surface='slate-dark'] [data-surface='editorial-light'] {
   --signal-info: oklch(0.74 0.14 240);
   --signal-warn: oklch(0.79 0.14 75);
   --glass-panel-bg: rgb(30 35 46 / 0.8);
-  --glass-panel-border: rgb(148 163 184 / 0.2);
+  --glass-panel-border: rgb(255 255 255 / 0.12);
   --glass-panel-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(15 23 42 / 0.35),
     0 16px 36px -14px rgb(0 0 0 / 0.45);
   --glass-card-bg: rgb(34 40 52 / 0.78);
-  --glass-card-border: rgb(148 163 184 / 0.18);
+  --glass-card-border: rgb(255 255 255 / 0.12);
   --glass-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 22px -8px rgb(0 0 0 / 0.38);
   --glass-card-hover-bg: rgb(42 49 64 / 0.92);
   --glass-card-hover-border: rgb(148 163 184 / 0.34);
@@ -949,7 +956,7 @@ html[data-surface='midnight-obsidian'] [data-surface='editorial-light'] {
     inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(0 0 0 / 0.6),
     0 18px 42px -14px rgb(0 0 0 / 0.68);
   --glass-card-bg: rgb(20 24 34 / 0.82);
-  --glass-card-border: rgb(255 255 255 / 0.11);
+  --glass-card-border: rgb(255 255 255 / 0.12);
   --glass-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px -8px rgb(0 0 0 / 0.55);
   --glass-card-hover-bg: rgb(27 32 45 / 0.94);
   --glass-card-hover-border: rgb(255 255 255 / 0.22);
@@ -962,6 +969,14 @@ html[data-surface='midnight-obsidian'] .vertical-pill-healthcare {
   border-color: rgb(16 185 129 / 0.35);
   background-color: rgb(16 185 129 / 0.15);
   color: rgb(110 231 183);
+}
+
+html[data-surface='slate-dark'] .bg-editorial-grid,
+html[data-surface='midnight-obsidian'] .bg-editorial-grid {
+  background-image:
+    radial-gradient(circle, rgb(255 255 255 / 0.1) 1px, transparent 1px),
+    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
 }
 
 html[data-surface='slate-dark'] .remediation-pill,

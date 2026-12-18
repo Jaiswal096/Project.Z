@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { LegalShell } from '@/components/legal/legal-shell';
 
 export const metadata: Metadata = {
-  title: 'Security & Trust — SignalLedger',
+  title: 'Security & Trust — Vigil',
   description:
-    'Multi-tenant isolation, TLS 1.3 and AES-256 encryption, zero AI training on customer CRM data, and SignalLedger responsible disclosure.'
+    'Multi-tenant isolation, TLS 1.3 and AES-256 encryption, zero AI training on customer CRM data, and Vigil responsible disclosure.'
 };
 
 const SECURITY_CONTROLS = [
@@ -43,9 +43,8 @@ export default function SecurityPage() {
             Trust &amp; <span className='italic'>Data Protection</span>
           </h1>
           <p className='text-muted-foreground max-w-2xl text-sm'>
-            SignalLedger pairs verifiable public-record intelligence with strict multi-tenant
-            isolation so revenue teams can evaluate historical CRM lift without exposing sensitive
-            pipeline data.
+            Vigil pairs verifiable public-record intelligence with strict multi-tenant isolation so
+            revenue teams can evaluate historical CRM lift without exposing sensitive pipeline data.
           </p>
         </header>
 
@@ -95,11 +94,8 @@ export default function SecurityPage() {
           </h2>
           <p className='text-muted-foreground mt-1 text-xs'>
             If you discover a potential security issue, please report it responsibly to{' '}
-            <a
-              href='mailto:security@signalledger.ai'
-              className='text-foreground font-mono underline'
-            >
-              security@signalledger.ai
+            <a href='mailto:security@vigil.ai' className='text-foreground font-mono underline'>
+              security@vigil.ai
             </a>{' '}
             with reproduction steps. Review our{' '}
             <Link href='/legal/dpa' className='text-foreground underline'>

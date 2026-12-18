@@ -19,31 +19,31 @@ export const metadata: Metadata = {
     ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }
     : {}),
   title: {
-    default: 'Revenue Intel — Buying-Window Signal Intelligence',
-    template: '%s | Revenue Intel'
+    default: 'Vigil — Live B2B Buying Windows',
+    template: '%s | Vigil'
   },
   description:
-    'Public-record signal intelligence linking loans, permits, and customs filings into timed buying windows and account dossiers.',
+    'Verified buying windows from public filings, clinical trials, and regulatory actions — starting with MedTech & BioPharma.',
   openGraph: {
-    title: 'Revenue Intel — Buying-Window Signal Intelligence',
+    title: 'Vigil — Live B2B Buying Windows',
     description:
-      'Public-record signal intelligence linking loans, permits, and customs filings into timed buying windows and account dossiers.',
-    siteName: 'Revenue Intel',
+      'Verified buying windows from public filings, clinical trials, and regulatory actions — starting with MedTech & BioPharma.',
+    siteName: 'Vigil',
     type: 'website',
     images: [
       {
         url: '/shadcn-dashboard.png',
         width: 3200,
         height: 1600,
-        alt: 'Revenue Intel prospect dashboard'
+        alt: 'Vigil buying-window workspace'
       }
     ]
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Revenue Intel — Buying-Window Signal Intelligence',
+    title: 'Vigil — Live B2B Buying Windows',
     description:
-      'Public-record signal intelligence linking loans, permits, and customs filings into timed buying windows and account dossiers.',
+      'Verified buying windows from public filings, clinical trials, and regulatory actions — starting with MedTech & BioPharma.',
     images: ['/shadcn-dashboard.png']
   }
 };

@@ -321,7 +321,7 @@ export function WatchersStudio({ initialRules }: WatchersStudioProps) {
                 </span>
                 <span className='rounded bg-secondary px-2 py-0.5 font-mono text-[10px] text-muted-foreground'>
                   {compilerMode === 'signalledger-ai' || compilerMode === 'gemini-2.5-flash'
-                    ? 'SignalLedger AI'
+                    ? 'Vigil AI'
                     : compilerMode === 'structured-rules' || compilerMode === 'deterministic-nlp'
                       ? 'Structured Rules'
                       : (compilerMode ?? 'Live Signal Graph')}{' '}

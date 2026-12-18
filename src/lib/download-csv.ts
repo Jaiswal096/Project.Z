@@ -35,8 +35,7 @@ export async function downloadProspectsCsv(
     const disp = resp.headers.get('content-disposition') ?? '';
     const nameMatch = disp.match(/filename="([^"]+)"/i);
     const filename =
-      nameMatch?.[1] ??
-      `signalledger-healthcare-windows-${new Date().toISOString().slice(0, 10)}.csv`;
+      nameMatch?.[1] ?? `vigil-buying-windows-${new Date().toISOString().slice(0, 10)}.csv`;
 
     const blobUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');

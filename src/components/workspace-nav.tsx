@@ -49,11 +49,9 @@ export function WorkspaceNav({ rightSlot, breadcrumb }: WorkspaceNavProps) {
         <div className='flex min-w-0 items-center gap-5'>
           <Link href='/' className='flex shrink-0 items-center gap-2'>
             <span className='flex h-6 w-6 items-center justify-center rounded-md bg-primary font-mono text-xs font-semibold text-primary-foreground'>
-              S
+              V
             </span>
-            <span className='text-sm font-semibold tracking-tight text-foreground'>
-              SignalLedger
-            </span>
+            <span className='text-sm font-semibold tracking-tight text-foreground'>Vigil</span>
           </Link>
 
           <nav className='flex items-center gap-1 overflow-x-auto text-xs font-medium'>
@@ -99,9 +97,7 @@ export function WorkspaceNav({ rightSlot, breadcrumb }: WorkspaceNavProps) {
         <div className='flex shrink-0 items-center gap-2.5'>
           <button
             type='button'
-            onClick={() =>
-              window.dispatchEvent(new CustomEvent('signalledger:open-command-palette'))
-            }
+            onClick={() => window.dispatchEvent(new CustomEvent('vigil:open-command-palette'))}
             aria-label='Open command palette'
             className='hidden cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 py-1 font-mono text-[11px] text-muted-foreground shadow-xs transition-colors hover:border-ring hover:text-foreground sm:inline-flex'
           >

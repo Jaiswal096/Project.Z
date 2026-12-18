@@ -546,8 +546,8 @@ export function AccountDossierView({ dossier }: AccountDossierViewProps) {
                   <div className='mt-5 space-y-4'>
                     <p className='text-muted-foreground text-xs leading-relaxed'>
                       Full enterprise audit log proving zero hallucinated dates or records. Every
-                      prediction stores its model version, exact input IDs, and SignalLedger AI
-                      reasoning chain.
+                      prediction stores its model version, exact input IDs, and Vigil AI reasoning
+                      chain.
                     </p>
 
                     {traces.length > 0 ? (

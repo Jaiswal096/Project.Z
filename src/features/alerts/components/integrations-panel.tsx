@@ -327,13 +327,11 @@ export function IntegrationsPanel({ accounts, repoRootPath }: IntegrationsPanelP
 
                 <div className='mt-4 flex gap-3'>
                   <div className='bg-primary text-primary-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-semibold'>
-                    S
+                    V
                   </div>
                   <div className='min-w-0 flex-1'>
                     <div className='flex items-center gap-2'>
-                      <span className='text-foreground text-xs font-semibold'>
-                        SignalLedger Bot
-                      </span>
+                      <span className='text-foreground text-xs font-semibold'>Vigil Bot</span>
                       <span className='bg-secondary text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[9px] uppercase'>
                         APP
                       </span>

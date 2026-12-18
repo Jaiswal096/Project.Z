@@ -15,9 +15,7 @@ export function SiteFooter({ compact = false }: SiteFooterProps) {
           compact ? 'max-w-5xl py-5' : 'max-w-6xl py-6'
         }`}
       >
-        <p className='font-mono text-[11px]'>
-          SignalLedger · Verified Public-Record Buying Intelligence
-        </p>
+        <p className='font-mono text-[11px]'>Vigil · Verified Public-Record Buying Intelligence</p>
 
         <nav
           aria-label='Legal and Trust Navigation'

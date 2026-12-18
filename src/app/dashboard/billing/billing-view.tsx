@@ -92,9 +92,9 @@ export default function BillingView({
   const planMeta = PLAN_LABELS[planTier];
 
   function buildMailtoHref(): string {
-    const subject = `SignalLedger 30-Day Pilot Upgrade Request — ${workspaceName}`;
+    const subject = `Vigil 30-Day Pilot Upgrade Request — ${workspaceName}`;
     const bodyLines = [
-      'Hi SignalLedger Team,',
+      'Hi Vigil Team,',
       '',
       'We would like to request a 30-day Design Partner Pilot upgrade:',
       `- Workspace: ${workspaceName} (${workspaceId})`,
@@ -109,7 +109,7 @@ export default function BillingView({
       .filter((line): line is string => line !== null)
       .join('\n');
 
-    return `mailto:pilots@signalledger.ai?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines)}`;
+    return `mailto:pilots@vigil.ai?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines)}`;
   }
 
   async function handleCopyRequest() {
@@ -119,7 +119,7 @@ export default function BillingView({
       `Active Watchers: ${activeWatcherCount} / ${totalWatcherCount}`,
       targetDomain.trim() ? `Company Domain: ${targetDomain.trim()}` : null,
       `Notes: ${pilotNotes.trim()}`,
-      'Contact: pilots@signalledger.ai'
+      'Contact: pilots@vigil.ai'
     ]
       .filter(Boolean)
       .join('\n');
@@ -160,9 +160,9 @@ export default function BillingView({
                 Design Partner &amp; Pilot Access
               </h1>
               <p className='text-muted-foreground mt-2 text-sm leading-relaxed'>
-                SignalLedger onboarding is currently run through white-glove 30-day design partner
-                pilots focused on MedTech &amp; BioPharma commercialization windows. Review your
-                active workspace allocation below and request a pilot upgrade when ready.
+                Vigil onboarding is currently run through white-glove 30-day design partner pilots
+                focused on MedTech &amp; BioPharma commercialization windows. Review your active
+                workspace allocation below and request a pilot upgrade when ready.
               </p>
             </div>
 
@@ -394,7 +394,7 @@ export default function BillingView({
               href={buildMailtoHref()}
               className='bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-9 items-center rounded-xl px-4 font-mono text-xs font-medium transition-colors'
             >
-              Send via Email (pilots@signalledger.ai) ↗
+              Send via Email (pilots@vigil.ai) ↗
             </a>
           </div>
         </DialogContent>

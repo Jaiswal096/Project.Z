@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AccountCustomizer } from '@/features/settings/components/account-customizer';
 
 export const metadata: Metadata = {
-  title: 'Workspace Settings · SignalLedger',
+  title: 'Workspace Settings · Vigil',
   description: 'Configure surface theme, accent color, density, and workspace preferences.'
 };
 

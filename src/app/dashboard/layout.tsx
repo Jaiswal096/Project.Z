@@ -14,7 +14,7 @@ import { redirect } from 'next/navigation';
 import type { CSSProperties, ReactNode } from 'react';
 
 export const metadata: Metadata = {
-  title: 'SignalLedger Workspace',
+  title: 'Vigil Workspace',
   description: 'Verified B2B Buying-Window Intelligence Platform',
   robots: {
     index: false,

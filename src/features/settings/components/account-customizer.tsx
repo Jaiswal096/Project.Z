@@ -179,7 +179,7 @@ export function AccountCustomizer() {
               <p className='text-foreground text-sm font-medium'>
                 {workspace
                   ? `${workspace.workspaceName} (${workspace.planTier.toUpperCase()})`
-                  : 'SignalLedger Workspace'}
+                  : 'Vigil Workspace'}
                 {workspace?.email ? ` · ${workspace.email}` : ''}
               </p>
               <p className='text-muted-foreground text-xs'>
