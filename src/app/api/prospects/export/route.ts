@@ -87,6 +87,24 @@ async function querySupabaseExportRows(params: {
   const selectCols =
     'id, company_id, status, window_close_date, why_now, confidence_score, decision_maker_roles, updated_at, companies!inner(id, canonical_name, domain, vertical, hq_city, hq_state)';
 
+  // When signalType is specified without companyId, filter matching company IDs first so
+  // high-signal non-top-500 accounts (e.g., all 120 FDA Warning Letters) are never omitted.
+  let signalFilteredCompanyIds: string[] | null = null;
+  if (params.signalType && !params.companyId) {
+    const { data: matchSigs, error: matchSigErr } = await sb
+      .from('signal_events')
+      .select('company_id')
+      .eq('vertical', 'healthcare')
+      .eq('signal_type', params.signalType)
+      .order('event_date', { ascending: false })
+      .limit(1500);
+    if (matchSigErr) throw new Error(matchSigErr.message);
+    signalFilteredCompanyIds = Array.from(
+      new Set((matchSigs ?? []).map((r) => String(r.company_id)))
+    );
+    if (signalFilteredCompanyIds.length === 0) return [];
+  }
+
   let query = sb
     .from('buying_windows')
     .select(selectCols)
@@ -101,6 +119,9 @@ async function querySupabaseExportRows(params: {
     if (params.status) query = query.eq('status', params.status);
     if (typeof params.minConfidence === 'number') {
       query = query.gte('confidence_score', params.minConfidence);
+    }
+    if (signalFilteredCompanyIds) {
+      query = query.in('company_id', signalFilteredCompanyIds.slice(0, 500));
     }
   }
 
@@ -127,6 +148,7 @@ async function querySupabaseExportRows(params: {
     if (compRes.error) throw new Error(compRes.error.message);
     if (winRes.error) throw new Error(winRes.error.message);
 
+    const allowedSet = signalFilteredCompanyIds ? new Set(signalFilteredCompanyIds) : null;
     const cIds = (compRes.data ?? []).map((r) => String(r.id));
     const byCompRes =
       cIds.length > 0
@@ -143,6 +165,7 @@ async function querySupabaseExportRows(params: {
     const dedup = new Map<string, Record<string, unknown>>();
     for (const r of [...(byCompRes.data ?? []), ...(winRes.data ?? [])]) {
       const rec = r as Record<string, unknown>;
+      if (allowedSet && !allowedSet.has(String(rec.company_id))) continue;
       if (params.status && rec.status !== params.status) continue;
       if (
         typeof params.minConfidence === 'number' &&
@@ -164,30 +187,37 @@ async function querySupabaseExportRows(params: {
   if (winRows.length === 0) return [];
 
   const companyIds = Array.from(new Set(winRows.map((w) => String(w.company_id))));
-  // Fetch signals across matching companies in batches of 250 to avoid PostgREST URL length overflow
+  // Fetch in small chunks with explicit range so Supabase's 1000-row cap never drops signals
   const signalsByCompany = new Map<string, Array<Record<string, unknown>>>();
-  for (let i = 0; i < companyIds.length; i += 250) {
-    const batchIds = companyIds.slice(i, i + 250);
-    let sigQuery = sb
-      .from('signal_events')
-      .select('id, company_id, signal_type, event_date, source_url, raw_payload')
-      .in('company_id', batchIds)
-      .order('event_date', { ascending: false });
-
-    if (params.signalType) {
-      sigQuery = sigQuery.eq('signal_type', params.signalType);
-    }
-
-    const { data: sigRows, error: sigErr } = await sigQuery;
-    if (sigErr) throw new Error(sigErr.message);
-
-    for (const s of (sigRows ?? []) as Array<Record<string, unknown>>) {
-      const cid = String(s.company_id);
-      const arr = signalsByCompany.get(cid) ?? [];
-      arr.push(s);
-      signalsByCompany.set(cid, arr);
-    }
+  const batchChunks: string[][] = [];
+  for (let i = 0; i < companyIds.length; i += 40) {
+    batchChunks.push(companyIds.slice(i, i + 40));
   }
+
+  await Promise.all(
+    batchChunks.map(async (batchIds) => {
+      let sigQuery = sb
+        .from('signal_events')
+        .select('id, company_id, signal_type, event_date, source_url, raw_payload')
+        .in('company_id', batchIds)
+        .order('event_date', { ascending: false })
+        .limit(1000);
+
+      if (params.signalType) {
+        sigQuery = sigQuery.eq('signal_type', params.signalType);
+      }
+
+      const { data: sigRows, error: sigErr } = await sigQuery;
+      if (sigErr) throw new Error(sigErr.message);
+
+      for (const s of (sigRows ?? []) as Array<Record<string, unknown>>) {
+        const cid = String(s.company_id);
+        const arr = signalsByCompany.get(cid) ?? [];
+        arr.push(s);
+        signalsByCompany.set(cid, arr);
+      }
+    })
+  );
 
   const out: ExportRow[] = [];
   for (const w of winRows) {
